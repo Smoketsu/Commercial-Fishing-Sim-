@@ -38,7 +38,10 @@ namespace Minnow
         // Pollock for a crew that waits while pots soak: one school at the quay and one beside each crab ground.
         public override Bank[] Banks {get;}={
             Rod("Pier head",Habitat.Cove,P(290,480)),Rod("Spit lee",Habitat.Channel,P(820,560)),
-            Rod("Priest bank",Habitat.Headland,P(1110,1110)),Rod("Outer shelf",Habitat.Offshore,P(1530,960))};
+            Rod("Priest bank",Habitat.Headland,P(1110,1110)),Rod("Outer shelf",Habitat.Offshore,P(1530,960)),
+            // Between the crab grounds and beyond them, clear of Lantern.
+            Rod("Middle shelf",Habitat.Offshore,P(1230,650)),Rod("South edge",Habitat.Headland,P(1150,450)),
+            Rod("Far shelf",Habitat.Offshore,P(1850,850)),Rod("North edge",Habitat.Offshore,P(1700,1030))};
         // c: chart metres. A shallow harbor, then a wide shelf that drops towards the east.
         protected override float Floor(V c)=>22+2*Sin(c.X*.009f+c.Z*.007f)+16/(1+Exp((1050-c.X)/110));
     }

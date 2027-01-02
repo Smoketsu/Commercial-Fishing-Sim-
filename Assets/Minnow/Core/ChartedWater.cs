@@ -27,7 +27,11 @@ namespace Minnow
         public abstract HerringGround[] Herring {get;}
         protected abstract float Floor(V chart);   // Depth away from the shores, metres. chart: chart metres.
         readonly (V Low,V High)[] boxes;           // The corners of the box round each polygon of Land.
-        internal const int RodFish=24;                      // Fish in each rod school on a new day.
+        internal const int RodFish=24;                      // Fish in a rod school on a new day, unless it lives far out.
+        // Fish in the rod school that lives at p, a world position.
+        internal static int RodStock(V p)=>Population.Full(p)?Population.MaxFish:RodFish;
+        // Fills it. first: the school nearest the quay, which all feeds. In the others near the quay two thirds do.
+        internal static void Stock(Population.School s,bool first){int n=RodStock(s.den);s.Start(n,first || n>RodFish?n:n*2/3);}
 
         protected ChartedWater()
         {
@@ -101,7 +105,7 @@ namespace Minnow
                 var s=groups[i]=new Population.School{Id=i,phase=(float)dice.NextDouble()*6.28f,cruise=.006f+.004f*(float)dice.NextDouble()};
                 if(h<0)
                 {
-                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;s.Start(RodFish,m==0?RodFish:RodFish*2/3);
+                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;Stock(s,m==0);
                 }
                 else if(b<0)
                 {

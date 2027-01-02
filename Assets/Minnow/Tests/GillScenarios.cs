@@ -168,7 +168,7 @@ namespace Minnow
         // The hauler waits when nobody picks, the pen fills up, and a net that is left goes back out.
         static void GillRail()
         {
-            GillBoat Soaked(){var a=new GillBoat(2);a.Set();a.Script=()=>a.Go(0,0);a.Run(15000);a.Until(()=>Harbor.Speed(a.Hull)<1,1000,"stopped");a.Stand(1,GillFeet);return a;}
+            GillBoat Soaked(){var a=new GillBoat(2,seed:84);a.Set();a.Script=()=>a.Go(0,0);a.Run(15000);a.Until(()=>Harbor.Speed(a.Hull)<1,1000,"stopped");a.Stand(1,GillFeet);return a;}
             var b=Soaked();int caught=b.Rig.All.Count;Check(caught>GillRig.RailHolds+2,"enough fish, "+caught);
             Check(b.Do(1,GillAct.Hook) && !b.Do(1,GillAct.Hook),"hook");
             Check(b.Rig.All.All(f=>f.Arc<=GillRig.Length && f.Arc>=0),"measured from the hooked end");
@@ -269,7 +269,7 @@ namespace Minnow
         // The words on screen name only keys that work, and a packet carries everything.
         static void GillWords()
         {
-            var b=new GillBoat(2);var said=new System.Collections.Generic.HashSet<string>();bool held=false; // held: the ballast was seen to wait.
+            var b=new GillBoat(2,seed:84);var said=new System.Collections.Generic.HashSet<string>();bool held=false; // held: the ballast was seen to wait.
             b.Script=()=>
             {
                 if(b.Tick%7!=0)return;

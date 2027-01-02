@@ -50,7 +50,7 @@ namespace Minnow
         void DrillSchool()
         {
             var best=sim.Grounds.Groups[1];
-            foreach(var g in sim.Grounds.Groups)if(g.Feeding>best.Feeding)best=g;
+            foreach(var g in sim.Grounds.Groups)if(g.Feeding>best.Feeding && !g.Rich)best=g; // This script stays near the harbor.
             var arm=Quaternion.Euler(0,DrillCourse,0)*HeronShip.RingCentre.U(); // Boat to ring, in the world.
             PutBoat(best.Center-new Vector3(arm.x,0,arm.z).N(),DrillCourse);
         }
