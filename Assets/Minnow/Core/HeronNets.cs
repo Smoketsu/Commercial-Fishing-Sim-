@@ -414,9 +414,13 @@ namespace Minnow.Heron
             // Over the roller and down to the sea it is one gathered bundle, wide where it lies on the drum and the roller.
             {
                 line.Clear();
-                float dry=MathF.Min(far,b+.5f),step=dry/MathF.Max(2,(int)(dry/.16f)); // Metres of net that are in the air, and from one point of the line to the next.
-                for(float s=0;s<=dry+.001f;s+=step)
+                float dry=MathF.Min(far,b+.5f);  // Metres of net that are in the air.
+                int pieces=Math.Max(2,(int)(dry/.16f)); // The line has one point more than that.
+                float step=dry/pieces;           // Metres from one point to the next.
+                // Counted in whole numbers, here and in Ringed. Unity's Mono reckons floats in double precision, so a length that grows by a step may never reach its end.
+                for(int n=0;n<=pieces;n++)
                 {
+                    float s=n*step;
                     V p=Middle(s,out _,out _);
                     if(s>b)p=afloat(p)-V.UnitY*.06f;
                     line.Add(p+V.UnitY*(.1f*MathF.Min(1,s/a)+(s>a && s<b?.05f*MathF.Sin(time*2.3f+s*3):0)));
@@ -504,18 +508,19 @@ namespace Minnow.Heron
                 line.Clear();
                 const float step=.17f;           // Metres from one point of the line to the next.
                 float until=MathF.Min(run,b);
-                for(float s=tail;s<until+step;s+=step)
+                int pieces=Math.Max(0,(int)MathF.Ceiling((until-tail)/step-.01f)); // The line has one point more than that. The last piece may be shorter, or a hundredth longer.
+                for(int n=0;n<=pieces;n++)
                 {
-                    s=MathF.Min(s,until);
+                    float s=n<pieces?tail+n*step:until;
                     V p=s<a?V.Lerp(side,block,s/a):V.Lerp(block,top,MathF.Min(1,(s-a)/(b-a)));
                     float u=s<a?s/a:(s-a)/(b-a),slack=4*u*(1-u); // 1 in the middle of its way through the air.
-                    if(until==b && s==b)p-=V.UnitY*.15f; // Its end is on the drum.
+                    if(run>=b && n==pieces)p-=V.UnitY*.15f; // Its end is on the drum.
                     line.Add(p+new V(s<a?-.28f*slack:0,s<a?0:-.16f*slack,(.05f*MathF.Sin(time*2.6f+s*1.4f)+.03f*MathF.Sin(time*4.3f-s*2.1f))*slack));
                 }
                 if(line.Count>2)Bundle(n=>
                 {
                     float s=tail+n*step;         // It spreads in the water and on the drum, and the block pinches it. Both its ends are narrow in the air.
-                    return (.2f+.45f*MathF.Exp(-s*1.6f)-.07f*MathF.Exp(-(s-a)*(s-a)*6)+.34f*MathF.Exp(-MathF.Max(0,b-s)*2.4f))*(until<b?MathF.Min(1,.15f+(until-s)*1.5f):1)*(tail>0?MathF.Min(1,.2f+(s-tail)*1.5f):1);
+                    return (.2f+.45f*MathF.Exp(-s*1.6f)-.07f*MathF.Exp(-(s-a)*(s-a)*6)+.34f*MathF.Exp(-MathF.Max(0,b-s)*2.4f))*(run<b?MathF.Min(1,.15f+(until-s)*1.5f):1)*(tail>0?MathF.Min(1,.2f+(s-tail)*1.5f):1);
                 },n=>.17f-.05f*MathF.Exp(-(tail+n*step-a)*(tail+n*step-a)*6),V.UnitZ,MathF.PI*r);
             }
             V q=default;bool known=false;        // The end of the last piece, where the next one starts, and whether that was worked out.

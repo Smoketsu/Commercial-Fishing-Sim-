@@ -179,7 +179,7 @@ The loose fish slide in the same [SpillBed](../Assets/Minnow/Core/SpillBed.cs) a
 
 Each screen works out the picture by itself from what the packet already held, so these animations cost no traffic. The packet layout is 155 since the turn of a fish on deck takes one byte instead of two, which keeps the packet of a usual haul in one datagram.
 
-The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`):
+The shape of the nets, in [HeronNets.cs](../Assets/Minnow/Core/HeronNets.cs). It has no Unity in it, so the checks can watch it (`only HeronNetLook`, and `only HeronNetLengths` for every length on the way out and in):
 
 | Name | Value | Meaning |
 | --- | --- | --- |
