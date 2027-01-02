@@ -97,14 +97,30 @@ namespace Minnow
             note=$"{b.Kit.Cod} cod, {b.Kit.Halibut} halibut in {b.Kit.Gear.Epoch-1} sets and part of one";
             return Money(MarketFish.Cod,b.Kit.Cod)+Money(MarketFish.Halibut,b.Kit.Halibut);
         }
-        static int RingDay(int ticks,StockKind kind,MarketFish fish,int seed,out string note)
+        // kind: the only school to net, or 0 for a whole trip that takes every kind and sails from school to school. Then ticks is the whole day, and
+        // far chooses schools from 900 m out instead of those within 700 m. The sale goes by every fish's size, each box rounded as at the pier.
+        static int RingDay(int ticks,StockKind kind,int seed,bool far,out string note)
         {
+            const float pace=4.6f*Motor.Dt; // Metres sailed in one tick at 4.6 m a second.
+            bool trip=kind==0;V at=Harbor.Berth;int target=-1,stops=0;var used=new HashSet<int>();var hold=new CommercialHold(1,CommercialHold.Racks); // at: where she lies. target: school of this haul. used: schools already netted.
+            bool Commit(CargoItem[] box)=>hold.Transfer(1,hold.Revision,box.Max(f=>f.Ice),0,box);
             var t=new HeronTrip(hands,seed);var ship=t.Ship;var live=new ShipPacket();var guest=new ShipPacket();
             HeronCrew stower=null,hand=null;int hauls=0,before=0; // before: boxes in the racks when this haul began.
-            int Best()=>t.W.Grounds.Groups.Where(g=>g.Species==kind).OrderByDescending(g=>g.Feeding).First().Id;
+            int Best()
+            {
+                if(!trip)return t.W.Grounds.Groups.Where(g=>g.Species==kind).OrderByDescending(g=>g.Feeding).First().Id;
+                if(target<0)
+                {
+                    var next=t.W.Grounds.Groups.Skip(1).Where(g=>!g.Bottom && !used.Contains(g.Id) && g.Species is StockKind.Mackerel or StockKind.Herring or StockKind.Pollock && g.Stock>=12 &&
+                        (far?Inlet.Range(g.Center,Harbor.Berth)>=900:Inlet.Range(g.Center,Harbor.Berth)<700)).OrderBy(g=>Inlet.Range(g.Center,at)).FirstOrDefault();
+                    if(next==null)return -1;
+                    target=next.Id;used.Add(target);ticks-=(int)(Inlet.Range(next.Center,at)/pace);at=next.Center;stops++;
+                }
+                return target;
+            }
             for(int tick=1;tick<=ticks && !(ship.Full && stower!=null && stower.Done && ship.Plant.Raw==0);tick++) // Full counts fish still on the benches, so finish those too.
             {
-                if(hand==null || stower.Done && hand.AtNet==false && ship.Plant.NetPhase==0 && ship.Plant.Raw==0){int bay=Array.FindIndex(ship.Plant.Count,n=>n==0);if(bay<0)break;hauls++;before=ship.Plant.Count.Sum();stower=new HeronCrew(true,4,bay);hand=new HeronCrew(false,8);ship.Stow(null);}
+                if(hand==null || stower.Done && hand.AtNet==false && ship.Plant.NetPhase==0 && ship.Plant.Raw==0){int bay=Array.FindIndex(ship.Plant.Count,n=>n==0);if(bay<0)break;hauls++;target=-1;before=ship.Plant.Count.Sum();stower=new HeronCrew(true,4,bay);hand=new HeronCrew(false,8);ship.Stow(Commit);}
                 live.Follow(ship,1);byte[] data=ShipPacket.Write(ship,1);
                 if(tick%4==1)guest.Read(data);else guest.Plant?.Step();
                 bool work=ship.Plant.Raw+ship.Plant.Sorted+ship.Plant.Cut+ship.Plant.Waiting>0 || Array.Exists(ship.Plant.Crew,h=>h.Box) || ship.Plant.Drop>0;
@@ -113,11 +129,12 @@ namespace Minnow
                 t.Inputs[1]=hand.Step(tick,t.W.Crew[1],guest,1,out var b,out bool altB);
                 if(a!=Chore.None)t.Do(1,a,altA);
                 if(b!=Chore.None)t.Do(2,b,altB);
-                if(tick%50==0 && hand.AtNet)t.Park(Best());
+                if(tick%50==0 && hand.AtNet){int to=Best();if(to<0 || trip && ticks-tick<Inlet.Range(at,Harbor.Berth)/pace)break;t.Park(to);}
                 t.Run(1);
             }
-            ship.Stow(null);note=$"{hauls} hauls by {t.W.Fishing.Hold.Clock/3000f:F1} min, aboard {ship.Aboard}, booked {ship.Booked}, caught {t.W.Grounds.Captured}, raw {ship.Plant.Raw}";
-            return Money(fish,ship.Booked*4);
+            ship.Stow(Commit);note=$"{hauls} hauls by {t.W.Fishing.Hold.Clock/3000f:F1} min, aboard {ship.Aboard}, booked {ship.Booked}, caught {t.W.Grounds.Captured}, raw {ship.Plant.Raw}";
+            if(trip)note+=$", {stops} schools, "+string.Join(" ",hold.Items.GroupBy(f=>f.Kind).Select(g=>g.Count()+" "+g.Key));
+            return hold.Batches(hold.Clock).Sum(b=>Harbor.Price(b.Cents,false));
         }
         // Four pots out, 14 m apart. Each one that comes up goes over the side again in the same place as soon as its basket is in a well.
         static int CrabDay(int ticks,V ground,int seed,out string note)
@@ -195,9 +212,10 @@ namespace Minnow
         }
         // Every job of the desk at every ground it can name: the way there and home is sailed, and the rest of the day two scripted players fish.
         // "ok" means all three seeds made the most a contract asks for a day, "mean" only their average, "SHORT" neither.
-        static void DayMain()
+        // only: the one region to measure, or null for all.
+        static void DayMain(string only)
         {
-            foreach(var place in Region.All)foreach(var fish in place.Fish)foreach(var plan in CatchPlan.All.Where(p=>p.Fish==fish))
+            foreach(var place in Region.All.Where(r=>only==null || r.Id.ToString()==only))foreach(var fish in place.Fish)foreach(var plan in CatchPlan.All.Where(p=>p.Fish==fish))
             {
                 Region.Use(place.Id);var boat=BoatOf(plan);Deck.Use(boat);
                 var spots=new HashSet<string>();
@@ -220,7 +238,7 @@ namespace Minnow
                                 "Rods"=>RodDay(left,kind,seed*83,out note),"Net"=>NetDay(left,kind,seed*83,out note),
                                 "Gillnet"=>GillDay(left,kind,seed*83,out note),"Longline kit"=>LineDay(left,s.Point,seed*83,out note),"Northbound crab pots"=>CrabDay(left,s.Point,seed*83,out note),
                                 "Jig lines at night"=>SquidDay(left,seed*83,out note),"Tuna rods and harpoon"=>TunaDay(left,seed*83,out note),
-                                "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),"Blue Heron dredge"=>ScallopDay(left,seed*83,out note),"Blue Heron poles"=>PoleDay(left,seed*83,out note),_=>RingDay(left,kind,fish,seed*83,out note)
+                                "Blue Heron shrimp net"=>ShrimpDay(left,seed*83,out note),"Blue Heron dredge"=>ScallopDay(left,seed*83,out note),"Blue Heron poles"=>PoleDay(left,seed*83,out note),_=>RingDay(left,kind,seed*83,false,out note)
                             };
                         }
                         catch(Exception e){note="FAILED "+e.Message;got=0;}

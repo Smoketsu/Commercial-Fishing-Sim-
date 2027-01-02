@@ -112,8 +112,8 @@ namespace Minnow
         int Of(int i)=>i==0 ? a:i==1 ? b:i==2 ? c:d;
         int Age(int i)=>Clock-(Of(i)&((1<<StampBits)-1));
         public FishMark Mark(int i)=>new FishMark(Of(i)>>StampBits,Stage==Pack.Filling ? FishMark.FreshOf(Age(i)):Of(i)&127); // Size and freshness of fish i in the tub, 0 to 3.
-        int Whole(int i)=>i>=Count || Netted ? 0:FishMark.Worth(Prices.Rod(Prices.At),Of(i)>>StampBits); // Cents for fish i in the tub while it is fresh. Net fish bring nothing here, because the company's books price them.
-        int Price(int i)=>i>=Count || Netted ? 0:FishMark.Pay(Prices.Rod(Prices.At),Of(i)>>StampBits,FishMark.GradeOf(Age(i)));
+        int Whole(int i)=>i>=Count || Netted ? 0:FishMark.Worth(Prices.Rod(Prices.At),Of(i)>>StampBits,Prices.Power(MarketFish.Mackerel,Prices.At)); // Cents for fish i in the tub while it is fresh. Net fish bring nothing here, because the company's books price them.
+        int Price(int i)=>i>=Count || Netted ? 0:FishMark.Pay(Prices.Rod(Prices.At),Of(i)>>StampBits,FishMark.GradeOf(Age(i)),Prices.Power(MarketFish.Mackerel,Prices.At));
         /// <summary>Cents that all rod fish aboard have lost by lying warm.</summary>
         public int Lost=>Spoiled+Whole(0)+Whole(1)+Whole(2)+Whole(3)-CurrentCents;
         public int NextGradeTicks
@@ -143,7 +143,7 @@ namespace Minnow
         int InTub(int sort)
         {
             int cents=0;
-            for(int i=0;i<Count && !Netted;i++)if(Sort(i)==sort)cents+=FishMark.Pay(Prices.Rod(Prices.At),Mark(i).Size,Mark(i).Grade);
+            for(int i=0;i<Count && !Netted;i++)if(Sort(i)==sort)cents+=FishMark.Pay(Prices.Rod(Prices.At),Mark(i).Size,Mark(i).Grade,Prices.Power(MarketFish.Mackerel,Prices.At));
             return cents;
         }
         public void Land() => RecordLanding(Clock,0,FishMark.Usual);

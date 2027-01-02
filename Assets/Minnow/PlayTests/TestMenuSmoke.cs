@@ -657,7 +657,7 @@ namespace Minnow
                 var plant=watch.Ship.Plant;
                 racks[1].Add(new FishLot{Id=1,School=1,Fish=15,Kind=StockKind.Herring,Air=clock,Ice=clock}); // 15 is fish 0 to 3.
                 int cents=0; // What the four bring while fresh. Each is paid by its size, and those are larger when the day's school starts far out: $134 to $136 in most trips.
-                for(int i=0;i<4;i++)cents+=FishMark.Pay(Prices.Of(MarketFish.Herring,Prices.Now),watch.Grounds.Groups[1].Size(i),0);
+                for(int i=0;i<4;i++)cents+=FishMark.Pay(Prices.Of(MarketFish.Herring,Prices.Now),watch.Grounds.Groups[1].Size(i),0,3);
                 plant.Count[1]=1;plant.Shut[1]=true;plant.Gate[1]=0;
                 yield return new WaitForSecondsRealtime(.3f);
                 Assert.That(company.HoldCount,Is.EqualTo(4),"the crate is in the company's books");

@@ -22,10 +22,12 @@ namespace Minnow
         public static float Speed(Frame f)=>Fishery.Flat(f.Velocity).Length()*MetresToKnots;
         public static float DockLimit(int rank)=>LimitKnots*(1+.05f*Math.Clamp(rank,0,4));
         public static bool Safe(Frame f,int rank=0)=>Inside(f) && Speed(f)<DockLimit(rank);
-        public static int Target(int crew)=>crew switch
+        // What contract one asks of this crew, dollars. Four of them owe the middle number, and each one more or fewer changes it by 15%.
+        public static int Target(int crew)
         {
-            2=>840,3=>1020,4=>1200,5=>1380,6=>1560,_=>throw new ArgumentOutOfRangeException(nameof(crew))
-        };
+            if(crew<2 || crew>6)throw new ArgumentOutOfRangeException(nameof(crew));
+            return 1200*Contracts.Crew(crew)/100;
+        }
         // Positive cents. Apply the discount before rounding each batch, ties up.
         public static int Price(int cents,bool late)=>late ? (cents+100)/200:(cents+50)/100;
         public static int Secured(CatchHold h,bool late=false)
@@ -97,9 +99,8 @@ namespace Minnow
         public static Company Test()=>new Company{Trade=new Commercial(),Testing=true};
         public bool Testing {get;internal set;} // Started from the test menu. Saved, sent to guests, and never changes.
         internal bool Folded;                   // Read from a file that still had a First mate. Not saved.
-        internal byte list=Prices.Now;          // What contract one sells by, see Prices.
-        int? start;                             // Dollars a test company began with. Null for the usual sum.
-        public int Start {get=>start??Prices.Start(list);set=>start=value;} // Dollars the company began with. Only a test company may differ.
+        internal byte list=Prices.Opening;      // What contract one sells by, see Prices.
+        public int Start=200;                   // Dollars the company began with. Only a test company may differ.
         public bool Crewed=>Online>=1;                 // Enough players to leave the pier. One alone takes a deckhand, see Alone.
         public bool Alone=>!Testing && Online==1;      // One player is connected, so a hired deckhand would come along on the next trip.
         // The hired deckhand is on this trip: its manifest names one player. Every screen can work this out, and who was hired is on the receipt.
@@ -125,7 +126,7 @@ namespace Minnow
         public bool CounterReady,SimulatedFits;
         public RailKit Rail; // Which kit goes out next: the captain's pick, or else the one for the contract. Drum picks the Blue Heron over the Northbound. Sent to guests, never saved.
         public CargoBatch[] Freight=Array.Empty<CargoBatch>();
-        public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? Start;
+        public int Cash=>Trade?.Cash(this) ?? Last?.Closing ?? 200;
         public int CargoValue(bool loose,bool late=false)
         {
             int amount=0;

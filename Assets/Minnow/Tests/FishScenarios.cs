@@ -162,7 +162,7 @@ namespace Minnow
             Check(w.Fishing.Hold.Carrier==0 && t.Ask(1,FishAction.Carry,-1),"Lost sealed box");
             w.Crew[1].Board(Deck.Pad(0));
             Check(!w.FishRequest(4,FishAction.Stow,-1,rev,t.hull) && t.Ask(1,FishAction.Stow,-1),"Stale stow");
-            Check(w.Fishing.Hold.Total==1 && w.Fishing.Hold.StoredCents==2500,"Counting");
+            Check(w.Fishing.Hold.Total==1 && w.Fishing.Hold.StoredCents==1600,"Counting");
             int old=w.Fishing.A.Revision;
             w.Reset();t.Stand(1,0);
             Check(!w.FishRequest(4,FishAction.Take,0,old,t.hull) && w.Fishing.Hold.Total==0,"Stale reset");
@@ -216,6 +216,7 @@ namespace Minnow
 
         static void IceAndStow()
         {
+            using var old=new OldPrices();
             var t=new Trip();var w=t.w;
             while(Enumerable.Range(1,7).Any(n=>new[]{20f,40f}.Any(d=>RodFish.Sort(Region.Now.Id,w.Fishing.TripSeed,n,false,d)>1)))w.Fishing.TripSeed++; // Seven mackerel, because Reel does not pump.
             t.Land();t.Wait(12000);t.Land();

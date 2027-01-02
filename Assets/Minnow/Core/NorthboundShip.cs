@@ -472,7 +472,7 @@ namespace Minnow
                 case CrabJob.Launch:return "E  Put pot on launcher";
                 case CrabJob.Recover:return "E  Lift this pot";
                 case CrabJob.Lead:return s.Pose.Phase==SetPhase.Feeding?"E  Lead line into hauler":"E  Shut the table latch";
-                case CrabJob.Sort:return $"E  Pack {s.Table} crab";
+                case CrabJob.Sort:return $"E  Pack {Prices.Count(NorthboundShip.Kind,s.Table)} crab";
                 case CrabJob.Lower:return "E  Lower the basket     G  Put down";
                 case CrabJob.Take:return "E  Take the basket";
                 case CrabJob.Seat:return $"E  Set in well {Spot(arg)}     G  Put down";

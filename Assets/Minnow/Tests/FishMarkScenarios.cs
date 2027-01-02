@@ -32,18 +32,19 @@ namespace Minnow
                 Check(new FishMark(0,FishMark.FreshAt(100,-1,100+age)).Grade==grade && FishMark.FreshOf(age)>50==age<12000,$"{FishMark.FreshOf(age)}% at {age}");
             }
             Check(FishMark.FreshAt(-1,-1,50000)==100 && FishMark.FreshAt(100,200,50000)==100 && FishMark.FreshOf(6000)==75 && FishMark.FreshOf(24000)==0,"in the water or on ice it stays fresh");
-            Check(new FishMark(FishMark.Usual,100).Label(MarketFish.Mackerel)=="Mackerel · 36 cm · 100% · $25" && new FishMark(FishMark.Steps,43).Label(MarketFish.Cod)=="Trophy cod · 108 cm · 43% · $96","over a fish");
-            Check(FishMark.Label(MarketFish.Herring,new[]{new FishMark(0,90),new FishMark(FishMark.Steps,43)})=="2 herring · 13-39 cm · 43%","over an armful");
+            Check(new FishMark(FishMark.Usual,100).Label(MarketFish.Mackerel)=="32 mackerel · 36 cm · 100% · $16" && new FishMark(FishMark.Steps,43).Label(MarketFish.Cod)=="3 trophy cod · 108 cm · 43% · $324","over a fish");
+            Check(FishMark.Label(MarketFish.Herring,new[]{new FishMark(0,90),new FishMark(FishMark.Steps,43)})=="400 herring · 13-39 cm · 43%","over an armful");
         }
         // A longer fish pays more, a trophy pays double, and books from before price went by size keep their amounts.
         static void FishPrices()
         {
-            const int usual=2500; // Cents for a mackerel of the usual size.
-            Check(FishMark.Worth(usual,-1)==usual && FishMark.Worth(usual,FishMark.Usual)==usual && FishMark.Worth(usual,0)==1250 && FishMark.Worth(usual,FishMark.Steps)==7500,"price by length");
-            Check(Enumerable.Range(1,FishMark.Steps).All(n=>FishMark.Worth(usual,n)>=FishMark.Worth(usual,n-1) && FishMark.Worth(usual,n)%50==0) &&
-                FishMark.Worth(usual,FishMark.Trophy)>FishMark.Worth(usual,FishMark.Trophy-1)*19/10,"never less for a longer one");
+            const int usual=1600; // Cents for a piece of mackerel of the usual size.
+            Check(FishMark.Worth(2500,0,1)==1250 && FishMark.Worth(2500,FishMark.Steps,1)==7500 && FishMark.Worth(60000,FishMark.Steps,Prices.Power(MarketFish.Tuna,Prices.Now))==180000,"by length on the first list, and for a tuna, whose number goes by weight");
+            Check(FishMark.Worth(usual,-1,3)==usual && FishMark.Worth(usual,FishMark.Usual,3)==usual && FishMark.Worth(usual,0,3)==200 && FishMark.Worth(usual,FishMark.Steps,3)==10800,"price by weight");
+            Check(Enumerable.Range(1,FishMark.Steps).All(n=>FishMark.Worth(usual,n,3)>=FishMark.Worth(usual,n-1,3) && FishMark.Worth(usual,n,3)%50==0) &&
+                FishMark.Worth(usual,FishMark.Trophy,3)>FishMark.Worth(usual,FishMark.Trophy-1,3)*19/10,"never less for a longer one");
             var near=Enumerable.Range(0,20000).Select(i=>FishMark.Grown(FishMark.Roll(i/32,i%32),FishMark.Near)).ToArray(); // Size numbers of fish by the dock.
-            Check(Math.Abs(near.Average(n=>FishMark.Worth(usual,n))-usual)<150,$"the usual price by the dock on average, {near.Average(n=>FishMark.Worth(usual,n)):F0} cents");
+            Check(near.Average(n=>FishMark.Worth(usual,n,3)) is >usual*1.15 and <usual*1.3,$"a fifth over the usual price by the dock on average, thanks to the trophies, {near.Average(n=>FishMark.Worth(usual,n,3)):F0} cents");
             // The label, the tub and the books agree on every size and freshness.
             for(int size=0;size<=FishMark.Steps;size++)foreach(int age in new[]{0,FishMark.GradeTicks,2*FishMark.GradeTicks})
             {
@@ -55,7 +56,7 @@ namespace Minnow
             // Through the hold and a saved company. A cod sold before had no size.
             var box=new[]{0,FishMark.Usual,FishMark.Steps,-1}.Select((size,i)=>new CargoItem(1,i,5,i,MarketFish.Cod,0,NetHaul.Weigh(MarketFish.Cod,Math.Max(0,size)),Custody.Box,0,0,i==1,false,size)).ToArray();
             var hold=new CommercialHold(1,6);
-            Check(hold.Transfer(1,0,0,0,box) && hold.Batches(0)[0].Cents==2000+5000+12000+4000,"a box of four sizes");
+            Check(hold.Transfer(1,0,0,0,box) && hold.Batches(0)[0].Cents==750+7500+40500+6000,"a box of four sizes");
             Check(!new CommercialHold(1,6).Transfer(1,0,0,0,new CargoItem(1,0,5,0,MarketFish.KingCrab,0,2000,Custody.Box,0,0,size:9)),"crab have one price");
             string file=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N")); // The company's save.
             try
@@ -68,10 +69,10 @@ namespace Minnow
                 Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref day,box),"stowed");
                 ReturnToBuyer(p);Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),day),"sold");
                 var sold=p.Book.Last;
-                Check(sold.Gross==200+230+38 && sold.GradeLossCents==3750,$"${sold.Gross}, and {sold.GradeLossCents} cents lost by the warm fish");
+                Check(sold.Gross==128+548+54 && sold.GradeLossCents==5400,$"${sold.Gross}, and {sold.GradeLossCents} cents lost by the warm fish");
                 Check(p.Pay(1,p.Book.Revision,new[]{0}),"paid "+p.Error);
                 var back=PortCodec.Load(file).Last;
-                Check(back.Gross==sold.Gross && back.GradeLossCents==3750 && back.Items.Select(f=>(f.Size,f.Prepared)).SequenceEqual(box.Select(f=>(f.Size,f.Prepared))),"the same after a reload");
+                Check(back.Gross==sold.Gross && back.GradeLossCents==5400 && back.Items.Select(f=>(f.Size,f.Prepared)).SequenceEqual(box.Select(f=>(f.Size,f.Prepared))),"the same after a reload");
             }
             finally {foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }
@@ -119,7 +120,7 @@ namespace Minnow
         {
             var hold=new CatchHold{Clock=30000};
             hold.Land(30000-24000,0,0);hold.Land(30000-12000,1,FishMark.Steps);hold.Land(29000,0,40);
-            const int worth=650+6000+2850; // Cents. The smallest at half of $12.50, to the next half-dollar. The largest at four fifths of $75. The third at its full price.
+            const int worth=100+8650+2400; // Cents. The smallest at half of $2. The largest at four fifths of $108, to the next half-dollar. The third at its full price.
             void Same(string when)=>Check(Enumerable.Range(0,3).Select(i=>(hold.Mark(i).Size,hold.Mark(i).Fresh)).SequenceEqual(new[]{(0,0),(FishMark.Steps,50),(40,96)}) && hold.CurrentCents==worth,when);
             Same("in the tub");
             hold.Freeze();hold.Clock+=60000;Same("on ice");

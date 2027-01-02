@@ -160,9 +160,9 @@ namespace Minnow
                 if(crab)well=x.Slot+1;
                 Check(x.Count>=1 && x.Count<=(crab?CommercialHold.LiveCount:4) && x.Grams>0 && x.Grams<=500000*x.Count);
                 int unit=Prices.Of(x.Kind,list); // Cents for one of the usual size. Refuses an unknown kind.
-                bool sized=CommercialHold.Sized(x.Kind);
-                int least=sized?FishMark.Worth(unit,0):unit; // Cents for the smallest and, on the next line, the largest one.
-                int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?Prices.CutCod(list):unit,FishMark.Steps):unit;
+                bool sized=CommercialHold.Sized(x.Kind);int power=Prices.Power(x.Kind,list); // sized: their price goes by their size. power: see FishMark.Worth.
+                int least=sized?FishMark.Worth(unit,0,power):unit; // Cents for the smallest and, on the next line, the largest one.
+                int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?Prices.CutCod(list):unit,FishMark.Steps,power):unit;
                 Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
             }
             return bins;
@@ -285,8 +285,8 @@ namespace Minnow
             }
             Check(order==t.purchases.Count && b.Cash==cash);
         }
-        static int TopRod(byte list)=>FishMark.Worth(Prices.Rod(list),FishMark.Steps); // Cents for the largest fresh rod fish.
-        // Whether count rod fish can be worth this. The smallest one, long spoiled, brings half of half the usual price. list: what they sold by, see Prices.
-        static bool ValidRod(int count,int cents,byte list)=>count>=0 && count<=4 && cents%50==0 && cents>=count*(Prices.Rod(list)/4) && cents<=count*TopRod(list);
+        static int TopRod(byte list)=>FishMark.Worth(Prices.Rod(list),FishMark.Steps,Prices.Power(MarketFish.Mackerel,list)); // Cents for the largest fresh rod fish.
+        // Whether count rod fish can be worth this. The smallest one, long spoiled, brings half of its own price. list: what they sold by, see Prices.
+        static bool ValidRod(int count,int cents,byte list)=>count>=0 && count<=4 && cents%50==0 && cents>=count*(FishMark.Worth(Prices.Rod(list),0,Prices.Power(MarketFish.Mackerel,list))/2) && cents<=count*TopRod(list);
     }
 }

@@ -72,12 +72,12 @@ namespace Minnow
                 bool tub=k==d.Boxes.Length;     // The last line is the fish not in a box.
                 if(tub && d.LooseCount==0)continue;
                 int count=tub?d.LooseCount:d.InBox(k),cents=tub?d.LooseCents:d.Boxes[k];
-                Row($"{(tub?"Loose":"Box "+(k+1))}, {count} fish",wreck?"Lost":tub && d.Late?"Spoiled":Money(Harbor.Price(cents,d.Late)));
+                Row($"{(tub?"Loose":"Box "+(k+1))}, {count} {(b.Contract.List==Prices.First?"fish":count==1?"line of fish":"lines of fish")}",wreck?"Lost":tub && d.Late?"Spoiled":Money(Harbor.Price(cents,d.Late)));
             }
             foreach(var bin in d.Cargo)
             {
                 string where=bin.Loose?"Loose":CommercialHold.Live(bin.Kind)?"Well "+CrabGuide.Spot(bin.Slot-CommercialHold.LiveSlot):$"Lot {bin.Slot+1}";
-                Row($"{where}, {bin.Count} {MenuWords.Fish(bin.Kind).ToLowerInvariant()}",Money(wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late)));
+                Row($"{where}, {Prices.Say(bin.Count*Prices.Pack(bin.Kind,b.Contract.List))} {MenuWords.Fish(bin.Kind).ToLowerInvariant()}",Money(wreck || bin.Loose && d.Late?0:Harbor.Price(bin.Cents,d.Late)));
             }
             if(d.Escaped>0)Row("Got away",d.Escaped.ToString());
             if(d.Uncollected>0)Row("Left on deck",d.Uncollected.ToString());

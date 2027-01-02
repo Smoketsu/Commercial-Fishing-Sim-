@@ -248,6 +248,6 @@ namespace Minnow
         }
         /// <summary>What the net holds, for the panel, or null while it is not fishing.</summary>
         public static string Inside(GillState s)=>s.Stage<GillStage.Fishing?null:
-            $"Fish in the net   {s.InNet} of {GillRig.MostFish}"+(s.Heads>0?$"    {s.Heads} eaten":"");
+            $"The net is {s.InNet*100/GillRig.MostFish}% full"+(s.Heads>0?$"    {s.Heads} eaten":"");
     }
 }

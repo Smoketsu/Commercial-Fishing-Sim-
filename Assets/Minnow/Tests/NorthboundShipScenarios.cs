@@ -505,7 +505,7 @@ namespace Minnow
             bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
             Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==80 && hold.Used==0,"booked once, without using a box place");
             var lot=hold.Batches(t.W.Fishing.Hold.Clock).Single();
-            Check(lot.Cents==200000 && lot.Count==80 && lot.Grams==80*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $2,000");
+            Check(lot.Cents==208000 && lot.Count==80 && lot.Grams==80*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket of 1,600 is worth $2,080");
             // The poor pot.
             t.Hull=Ship(home+new V(0,0,-60));t.Run(20);
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
@@ -694,7 +694,7 @@ namespace Minnow
             Check(ship.Flow && ship.Live[0].Debt<CrabWater.Limit-600 && !ship.Stow(Commit) && CrabGuide.Dry(ship,out _)==null,"recovers slowly, with no warning");
             t.Overheat();t.Run(CrabWater.Limit);
             Check(ship.Live[0].LostAt!=0 && ship.Stow(Commit) && !ship.Stow(Commit) &&
-                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==100000,"a lost grade halves the price once");
+                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==104000,"a lost grade halves the price once");
             t.Cool();t.Stand(1,NorthboundHull.Service);t.Must(1,CrabJob.Power);
             // A basket in each well does not fill her. The fifth stands beside the first one.
             for(int n=1;n<5;n++){Catch();t.ToWell(1,n%4);}

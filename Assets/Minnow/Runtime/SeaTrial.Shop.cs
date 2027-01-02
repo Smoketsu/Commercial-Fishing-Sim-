@@ -100,8 +100,8 @@ namespace Minnow
             {
                 float x=box.x+20+i*wide;         // Left edge of this fish.
                 PaintFish(new Rect(x,box.y+14*k,150*k,75*k),fish[i]);
-                PaperLook.Say(new Rect(x+160*k,box.y+12*k,150*k,32*k),fish[i]==MarketFish.Shrimp?"Shrimp scoop":MenuWords.Fish(fish[i]),Mathf.RoundToInt(30*k),paint.Words);
-                PaperLook.Say(new Rect(x+160*k,box.y+44*k,150*k,46*k),Cents(Prices.Of(fish[i],Prices.Now)),Mathf.RoundToInt(40*k),paint.Price,PaperLook.Type.Slab);
+                PaperLook.Say(new Rect(x+160*k,box.y+12*k,150*k,32*k),MenuWords.Fish(fish[i]),Mathf.RoundToInt(30*k),paint.Words);
+                PaperLook.Say(new Rect(x+160*k,box.y+44*k,150*k,46*k),Cents(Prices.Each(fish[i])),Mathf.RoundToInt(40*k),paint.Price,PaperLook.Type.Slab);
             }
             Till(b,item,paint);
         }

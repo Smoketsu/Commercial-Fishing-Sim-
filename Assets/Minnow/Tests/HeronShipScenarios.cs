@@ -454,7 +454,7 @@ namespace Minnow
             t.Must(2,Chore.Gate,true);t.Run(60);
             Check(ship.Plant.Context(1)!=Chore.Remove && !t.Do(2,Chore.Remove),"booked boxes stay in the rack");
             t.Must(2,Chore.Release,true);t.Run(60);
-            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==hold.Items.Sum(f=>FishMark.Worth(2500,f.Size)),"fresh price");
+            Check(hold.Batches(t.W.Fishing.Hold.Clock).Sum(b=>b.Cents)==hold.Items.Sum(f=>FishMark.Worth(1600,f.Size,3)),"fresh price");
         });
         // The ring net brings the whole school and drops it on deck, haul after haul, until the deck has no more places. Only full racks stop her.
         static void HeronDump()=>OnHeron(()=>
@@ -468,7 +468,7 @@ namespace Minnow
                 t.Stand(1,.3f,1.45f);t.Park(best);t.Run(20);t.Must(1,Chore.Net);t.Run(210);t.Park(best);t.Run(20);
                 int held=ship.InRing,stock=grounds.Groups[best].Stock;
                 Check(held==Math.Min(stock,HeronTrawl.Heap-trawl.Loose.Count),$"{held} of {stock} fish in the ring, {trawl.Loose.Count} on deck, school {best}");
-                Check(ShipGuide.Net(Seen(t))==(held>0?$"Set   {held} fish in the ring":"Set   Clear the deck first"),"the screen counts them: "+ShipGuide.Net(Seen(t)));
+                Check(ShipGuide.Net(Seen(t))==(held>0?$"Set   {Prices.Say(ship.Ringed)} fish in the ring":"Set   Clear the deck first"),"the screen counts them: "+ShipGuide.Net(Seen(t)));
                 t.Must(1,Chore.Net);t.Run(5);Check(trawl.Bag==held && ship.Plant.Haul==0,"in the net, "+trawl.Bag);
                 for(int n=0;n<400 && ship.Plant.NetPhase==3;n++)t.Run(1);
                 return held;
@@ -704,7 +704,7 @@ namespace Minnow
             }
             // The winch waits for whoever stands where the cod end comes down.
             t.Must(1,Chore.Net);t.Run(50);
-            Check(ShipGuide.Net(Seen(t))==$"Hauling   13 s   {bag} fish" && trawl.Within.Count==HeronTrawl.Shown,"the haul shows its fish: "+ShipGuide.Net(Seen(t)));
+            Check(ShipGuide.Net(Seen(t))==$"Hauling   13 s   {Prices.Say(trawl.Tally)} fish" && trawl.Within.Count==HeronTrawl.Shown,"the haul shows its fish: "+ShipGuide.Net(Seen(t)));
             t.Stand(2,1.4f,1.5f);t.Run(1000);
             Check(plant.NetPhase==3 && !trawl.Landed && ShipGuide.Net(Seen(t)).StartsWith("Stand clear"),"waits for the stern");
             int jumps=0; // Ticks in the air.

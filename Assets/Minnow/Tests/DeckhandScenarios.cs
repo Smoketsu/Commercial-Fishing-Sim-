@@ -92,6 +92,7 @@ namespace Minnow
         // What a hired deckhand costs: a share of the sale, taken before wages, and nothing for a day that sold nothing or was sailed by a crew.
         static void SoloShare()
         {
+            using var old=new OldPrices();
             var full=default(Fishery);               // Six boxes of fresh mackerel, $600.
             for(int box=0;box<6;box++)
             {
@@ -156,7 +157,7 @@ namespace Minnow
             }
             int dollars=Prices.Of(MarketFish.Squid,Prices.Now)*rig.Iced/100;
             Console.WriteLine($"      ${dollars} in {b.Tick/3000f:F1} min");
-            Check(dollars>=525,$"squid ${dollars}: "+b.Log.Tail);
+            Check(dollars>=504,$"squid ${dollars}: "+b.Log.Tail);
         }
         static void SoloTuna()
         {

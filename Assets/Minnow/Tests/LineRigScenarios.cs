@@ -99,6 +99,7 @@ namespace Minnow
         // Buying the small kit, landing cod with it, and reloading the save.
         static void LineKitPurchase()
         {
+            using var old=new OldPrices();
             string folder=Path.Combine(Path.GetTempPath(),"Minnow-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             try
@@ -143,7 +144,7 @@ namespace Minnow
                 var f=default(Fishery);
                 Check(!Land(MarketFish.Herring,ref f) && Land(MarketFish.Cod,ref f) && p.HoldCount==4,"line lands cod, not net fish");
                 Sell(f);
-                Check(p.Book.Last.Gross==160,"four cod at 40 dollars, sold once");
+                Check(p.Book.Last.Gross==240,"four lots of cod at 60 dollars, sold once");
                 Resume();
                 Check(p.Book.Last.Audit.Count==4 && p.Book.Trade.Owns(Installation.LineKit),"cod receipt reloads");
             }

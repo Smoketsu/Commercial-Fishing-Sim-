@@ -21,7 +21,7 @@ namespace Minnow
                 var rows=LoadBoxes(capacity,kind);
                 Check(!h.Transfer(3,0,0,1,rows) && !h.Transfer(2,0,0,0,rows) && h.Count==0,"atomic capacity");
                 Check(h.Transfer(3,0,0,0,rows) && !h.Transfer(3,1,0,0,rows),"sealed replay");
-                int expected=kind==MarketFish.Herring?15000:kind is MarketFish.Mackerel or MarketFish.Pollock?10000:kind==MarketFish.Cod?16000:22000;
+                int expected=kind==MarketFish.Herring?11200:kind is MarketFish.Mackerel or MarketFish.Pollock?6400:kind==MarketFish.Cod?24000:70000;
                 Check(h.LoadGrams==2000*capacity && h.Batches(63000).All(b=>b.Cents==expected) &&
                     h.Batches(0).Length==capacity,"high value capacity");
             }
@@ -33,15 +33,15 @@ namespace Minnow
                 !test.Transfer(9,1,1,0,new CargoItem(1,0,2,3,MarketFish.Herring,1,130,Custody.Well)) &&
                 !test.Transfer(9,1,1,0,new CargoItem(2,0,3,0,MarketFish.Halibut,0,130,Custody.Table)),"identity and support");
             Check(test.Transfer(9,1,1,0,a.Move(Custody.Well)) && test.Transfer(9,2,2,0,a.Move(Custody.Tub)) &&
-                test.Batches(2)[0].Cents==3750 && test.Batches(12000)[0].Cents==3000,"through tub");
+                test.Batches(2)[0].Cents==2800 && test.Batches(12000)[0].Cents==2240,"through tub");
             Check(test.Transfer(9,3,24000,0,a.Move(Custody.Box,0,24000)) &&
-                test.Batches(63000)[0].Cents==1875 && Harbor.Price(1875,false)==19,"half grade");
+                test.Batches(63000)[0].Cents==1400 && Harbor.Price(1850,false)==19,"half grade");
             var b=new CargoItem(2,0,2,4,MarketFish.Cod,0,500,Custody.Table);
             Check(test.Transfer(9,4,24000,0,b) && test.Transfer(9,5,24000,0,b.Move(Custody.Bait)) &&
                 !test.Transfer(9,6,24000,0,b) && test.LoadGrams==130,"bait terminal");
             var odd=new CommercialHold(1,6);
             Check(!odd.Transfer(1,0,0,0,a.Move(Custody.Box,0,0),b.Move(Custody.Box,0,0)) &&
-                odd.Transfer(1,0,0,0,LoadBoxes(1,MarketFish.Cod,true)) && odd.Batches(0)[0].Cents==20000,"cod value");
+                odd.Transfer(1,0,0,0,LoadBoxes(1,MarketFish.Cod,true)) && odd.Batches(0)[0].Cents==30000,"cod value");
         }
         // A day of rod fishing. boxes: stowed boxes of four. loose: fish left in the open tub.
         // Rod fish in the chest. sort: what they are, see RodFish.Sort: 0 mackerel, 1 pollock.

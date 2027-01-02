@@ -128,7 +128,7 @@ namespace Minnow
             if(held>0)
             {
                 drop=SquidAct.Drop;
-                string load=$"{held*SquidRig.Ten} squid"; // What the arms hold.
+                string load=$"{Prices.Count(MarketFish.Squid,held)} squid"; // What the arms hold.
                 if(Fishery.AtIce(self.Pos,cargo))
                 {
                     if(!iceOpen)return "E  Open ice chest     G  Put down";

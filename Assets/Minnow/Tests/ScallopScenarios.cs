@@ -201,8 +201,8 @@ namespace Minnow
                 var one=Dredging();var full=one.Ship.Trawl;
                 Check(Line(one)=="Nothing in the dredge yet",Line(one));
                 TowBed(one,0,28,1.2f);Check(full.Keep==0 && full.Bag>0 && Line(one)=="Only rock in the dredge",$"{full.Keep}: {Line(one)}");
-                TowBed(one,0,0,1.2f);string words="Scallops in the dredge   "+full.Keep;
-                Check(full.Keep>0 && Line(one)==words && Line(one,2)==words+"   +2",Line(one,2));
+                TowBed(one,0,0,1.2f);string words="Scallops in the dredge   "+Prices.Count(MarketFish.Scallop,full.Keep);
+                Check(full.Keep>0 && Line(one)==words && Line(one,2)==words+"   +80",Line(one,2));
                 one.Stand(2,2.6f,5);int told=0;Haul(one,0,()=>told+=Line(one)==words?1:0);
                 Check(told==720 && full.Landed,"the line stays while it is hauled and on deck, "+told);
                 one.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);one.Must(1,Chore.Untie);one.Run(300);Check(Line(one)==null,"and goes with the catch");
@@ -219,7 +219,7 @@ namespace Minnow
             // The pile. Everything that came up lies on deck, and the packet shows each piece as the host knows it.
             t=Dredging();trawl=t.Ship.Trawl;for(int s=0;s<3;s++)TowBed(t,0,s*8-8,1.2f);
             int keep=trawl.Keep,all=trawl.Bag;t.Stand(2,2.6f,5);Haul(t,0);t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);t.Run(1);
-            Check(ShipGuide.Hint(Seen(t),0).StartsWith($"E  Dump the dredge   /   {keep} scallops"),ShipGuide.Hint(Seen(t),0));
+            Check(ShipGuide.Hint(Seen(t),0).StartsWith($"E  Dump the dredge   /   {Prices.Count(MarketFish.Scallop,keep)} scallops"),ShipGuide.Hint(Seen(t),0));
             t.Must(1,Chore.Untie);t.Run(300);
             Check(!trawl.Landed && trawl.Loose.Count(f=>f.Kind==Rubble.Kind)==all-keep,"every rock lies on deck");
             var there=Seen(t).Plant.Trawl.Loose;
@@ -319,7 +319,7 @@ namespace Minnow
                 Aboard();
                 Check(!trawl.Landed && trawl.Loose.Count<=HeronTrawl.Heap && most<2048,$"{trawl.Loose.Count} pieces on deck, packet of {most} bytes");
                 int kept=trawl.Loose.Count(f=>f.Kind==ScallopGround.Kind),rest=trawl.Loose.Count(f=>f.Kind==Rubble.Kind);string pile=ShipGuide.Pile(trawl); // Scallops and rocks there now, and what the screen says.
-                Check(pile.EndsWith(rest+" rocks on deck") && pile.Contains(" scallops")==kept>0 && pile.Contains(shrimp?" scoops":" fish")==trawl.Loose.Count>kept+rest,"each kind by its own name: "+pile);
+                Check(pile.EndsWith(rest+" rocks on deck") && pile.Contains(" scallops")==kept>0 && pile.Contains(shrimp?" shrimp":" fish")==trawl.Loose.Count>kept+rest,"each kind by its own name: "+pile);
                 if(trawl.Loose.Count==HeronTrawl.Heap && !shrimp) // The ring net drops its fish on deck too, so it brings no more than there are free places.
                 {
                     while(trawl.On)Fit();
@@ -421,7 +421,7 @@ namespace Minnow
             {
                 var t=Dredging();var hold=new CommercialHold(1,CommercialHold.Racks); // The company's own strict hold.
                 int sold=LandScallops(t,2,box=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,box));
-                Check(hold.Aboard==sold && hold.Items.All(p=>p.Kind==MarketFish.Scallop && p.Fresh(Prices.Now)==FishMark.Worth(3750,p.Size)),"all of it is sold as scallops, "+hold.Aboard);
+                Check(hold.Aboard==sold && hold.Items.All(p=>p.Kind==MarketFish.Scallop && p.Fresh(Prices.Now)==FishMark.Worth(4800,p.Size,3)),"all of it is sold as scallops, "+hold.Aboard);
                 // A box from which two were cut to pieces goes on with the other two, and an empty one does not go on at all.
                 foreach(int lost in new[]{2,4})
                 {

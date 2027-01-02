@@ -83,6 +83,7 @@ namespace Minnow
 
         static void BellSafety()
         {
+            using var old=new OldPrices();
             var p=Staff(3);
             p.Depart(1,p.Book.Revision);
             var t=new Trip();t.Land();
@@ -155,6 +156,7 @@ namespace Minnow
 
         static void BuyerTrip()
         {
+            using var old=new OldPrices();
             var p=Staff(2);
             Check(p.Depart(1,p.Book.Revision),"Sign");
             var t=new Trip();t.Land();
@@ -174,6 +176,7 @@ namespace Minnow
 
         static void TowAndDeadline()
         {
+            using var old=new OldPrices();
             var p=Staff(2);p.Depart(1,p.Book.Revision);
             var t=new Trip();t.Land();t.PackBox(1);
             t.w.Crew[1].Board(Deck.Pad(0));

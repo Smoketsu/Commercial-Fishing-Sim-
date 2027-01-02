@@ -112,9 +112,9 @@ namespace Minnow
             float range=Inlet.Range(here,ground.Point);
             int bearing=(Mathf.RoundToInt(Mathf.Atan2(ground.Point.X-here.X,ground.Point.Z-here.Z)*Mathf.Rad2Deg)+360)%360;
             if(aboard>0 && CrabGround.Here)ShipRow(ref y,range<=CrabGround.Radius?"On "+ground.Name:$"{ground.Name}   {range:0} m   {bearing:000}°",false);
-            if(s.Rail<0 && s.BuoyRange>=0)ShipRow(ref y,$"Buoy   {s.BuoyCrab} crab   {s.BuoyRange} m   {s.BuoyBearing:000}°",false);
+            if(s.Rail<0 && s.BuoyRange>=0)ShipRow(ref y,$"Buoy   {Prices.Count(NorthboundShip.Kind,s.BuoyCrab)} crab   {s.BuoyRange} m   {s.BuoyBearing:000}°",false);
             if(s.Jars>0)ShipRow(ref y,s.Jars==1?"Bait   1 jar ready":$"Bait   {s.Jars} jars ready",false);
-            if(s.Table>0)ShipRow(ref y,s.Back.Count>0?$"{s.Table} crab to keep    {s.Back.Count} to throw back":$"{s.Table} crab to pack",false);
+            if(s.Table>0)ShipRow(ref y,(s.Back.Count>0?$"{Prices.Count(NorthboundShip.Kind,s.Table)} crab to keep    {s.Back.Count} to throw back":$"{Prices.Count(NorthboundShip.Kind,s.Table)} crab to pack"),false);
             int open=0; // Baskets the buyer would not count.
             foreach(var b in s.Live)
             {

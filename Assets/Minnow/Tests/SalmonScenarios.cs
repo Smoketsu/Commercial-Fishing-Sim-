@@ -99,7 +99,7 @@ namespace Minnow
                 b.Box();if(b.Kit.Count(Berth.Iced)==b.Kit.All.Count && b.Kit.Tub>0)b.Pack();
             }
             Check(b.Kit.Big==caught && b.Kit.Herring==0 && books.Aboard==caught && books.Items.All(f=>f.Kind==MarketFish.Salmon && f.Grams==NetHaul.Weigh(f.Kind,f.Size)),"every salmon boxed");
-            Check(books.Batches(b.W.Fishing.Hold.Clock).Sum(x=>x.Cents)==books.Items.Sum(f=>FishMark.Worth(Prices.Of(MarketFish.Salmon,Prices.Now),f.Size)),"price");
+            Check(books.Batches(b.W.Fishing.Hold.Clock).Sum(x=>x.Cents)==books.Items.Sum(f=>FishMark.Worth(Prices.Of(MarketFish.Salmon,Prices.Now),f.Size,3)),"price");
             at=school.Center;for(int k=0;k<10000;k++)b.W.Grounds.Advance(Away,0,0);
             Check(V.Distance(at,school.Center)>50,"the rest of the school goes on");
             // A ring that is well off to one side of a school that rests draws it in.

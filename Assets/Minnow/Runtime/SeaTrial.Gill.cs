@@ -175,7 +175,7 @@ namespace Minnow
             bool more=fresh>0 && Time.unscaledTime<freshUntil; // Fish have just swum in.
             string inside=GillGuide.Inside(s);
             if(inside!=null)Row(more?$"{inside}    +{fresh}":inside,more?honey:seaGlass,DeckIcon.Fish);
-            if(summary)Row($"Kept  {s.Iced[0]} cod  {s.Iced[1]} pollock    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+            if(summary)Row($"Kept  {Prices.Count(MarketFish.Cod,s.Iced[0])} cod  {Prices.Count(MarketFish.Pollock,s.Iced[1])} pollock    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Stage==GillStage.Aboard)
                 foreach(var fish in GillRig.Kinds)
                 {

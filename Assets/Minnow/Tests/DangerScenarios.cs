@@ -172,6 +172,7 @@ namespace Minnow
 
         static void WreckLedger()
         {
+            using var old=new OldPrices();
             foreach(var loss in new[]{Loss.Wipe,Loss.Flood})
             {
                 var p=Staff(2);var t=new Trip();t.Land();t.PackBox(1);

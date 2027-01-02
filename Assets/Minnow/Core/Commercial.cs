@@ -66,7 +66,7 @@ namespace Minnow
         public static int Target(int period,int seats)
         {
             if(seats<2 || seats>6 || period<1)throw new ArgumentOutOfRangeException();
-            return Contracts.Quota(period)*(70+15*(seats-2))/100;
+            return period==1?Harbor.Target(seats):Contracts.Quota(period)*Contracts.Crew(seats)/100;
         }
         // How many contracts must be cleared before the shop sells an item. The Northbound is the third boat, from the design.
         public static int Opens(Installation item)=>item switch {Installation.Net=>1,Installation.LineKit=>1,Installation.Gillnet=>1,Installation.Northbound=>4,_=>Upgrade.Of(item)?.Opens??2};

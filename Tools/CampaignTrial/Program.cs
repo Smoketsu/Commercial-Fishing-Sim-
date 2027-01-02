@@ -65,7 +65,22 @@ namespace Minnow
         const int Smoke=29;                       // First number of the company's id in CampaignSmoke.
         public static void CampaignTrialMain(string[] args)
         {
-            if(args.Length>0 && args[0]=="day"){if(args.Length>1)hands=int.Parse(args[1]);DayMain();return;}
+            if(args.Length>0 && args[0]=="day")
+            {
+                string only=null;              // "day GullInlet" measures one region, so several can run side by side.
+                for(int i=1;i<args.Length;i++)if(int.TryParse(args[i],out int n))hands=n;else only=args[i];
+                DayMain(only);return;
+            }
+            if(args.Length>1 && args[0]=="trip") // "trip BellBank": a whole day aboard the Blue Heron that nets every kind, near the harbor and far out.
+            {
+                Region.Use((RegionId)Enum.Parse(typeof(RegionId),args[1]));Deck.Use(Boat.BlueHeron);
+                foreach(bool far in new[]{false,true})for(int seed=1;seed<=3;seed++)
+                {
+                    int sale=RingDay(Harbor.DayTicks-3000,0,seed*83,far,out string note);
+                    Console.WriteLine($"{args[1]} {(far?"far ":"near")} ${sale} | {note}");
+                }
+                return;
+            }
             if(args.Length>0 && args[0]=="captain"){CaptainMain();return;}
             trace=args.Length>0;
             foreach(var place in Region.All)foreach(Boat boat in Enum.GetValues(typeof(Boat)))

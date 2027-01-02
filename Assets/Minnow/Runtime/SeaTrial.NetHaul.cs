@@ -156,9 +156,9 @@ namespace Minnow
                 s.Overboard || !s.Powered || s.Phase==HaulPhase.Spare || s.Phase==HaulPhase.Pursing?honey:seaGlass,DeckIcon.Net);
             string inside=known?HaulGuide.Inside(s,netNow.Length):null; // Whether there are fish in the net.
             if(inside!=null)Row(inside,s.Netted==0?honey:seaGlass,DeckIcon.Fish);
-            if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row($"{s.Escaped} dived out before it shut",honey,DeckIcon.Fish);
+            if(s.Phase>=HaulPhase.Gathering && s.Phase!=HaulPhase.Spare && s.Escaped>0)Row("Some dived out before it shut",honey,DeckIcon.Fish);
             if(summary && s.IcedBig+s.IcedHerring>0) // A count, only while Tab is held.
-                Row($"Kept  {s.IcedBig} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {s.IcedHerring} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
+                Row($"Kept  {Prices.Count(NetHaul.Large,s.IcedBig)} {MenuWords.Fish(NetHaul.Large).ToLowerInvariant()}  {Prices.Count(MarketFish.Herring,s.IcedHerring)} herring    {s.Boxes} boxed",seaGlass,DeckIcon.Ice);
             if(s.Phase==HaulPhase.Ready && board?.Contract.Fish==MarketFish.Salmon && Region.Water is SoundingMap)
             {
                 var at=latest.Hull.Origin;var spot=SalmonRun.Spots.OrderBy(p=>Inlet.Range(at,p.Point)).First(); // Closest charted place on the salmon's way.

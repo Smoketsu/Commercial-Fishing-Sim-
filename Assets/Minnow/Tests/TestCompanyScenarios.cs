@@ -16,6 +16,7 @@ namespace Minnow
         }
         static void TestCompanyLedger()
         {
+            using var old=new OldPrices();
             var p=Tester(2);
             Check(p.TestMoney(1000,250) && p.Book.Cash==1200 && p.Book.Members.All(m=>m.Wallet==250),"money");
             Check(!p.TestMoney(-1,0) && !p.TestMoney(0,-1) && !p.TestMoney(int.MaxValue,0) && !p.TestMoney(0,int.MaxValue),"money limits");
@@ -138,7 +139,7 @@ namespace Minnow
             Check(p.TestTime(500,ref t.w.Fishing) && p.Left==500 && t.w.Fishing.Hold.Clock==Harbor.DayTicks-500 &&
                 !p.TestTime(3000,ref t.w.Fishing),"forward only");
             ReturnToBuyer(p);
-            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing) && p.Book.Last.Gross==5*100+160,"sale");
+            Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),t.w.Fishing) && p.Book.Last.Gross==5*64+240,"sale");
             var busy=new Trip();
             busy.w.Fishing.Hold.Carrier=1;
             Check(!busy.w.TestFill(),"box in hand");
