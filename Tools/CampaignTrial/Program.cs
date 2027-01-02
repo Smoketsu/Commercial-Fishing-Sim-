@@ -26,7 +26,6 @@ namespace Minnow
         {
             var p=Tester();var captain=new CampaignCaptain();
             typeof(Commercial).GetField("Id").SetValue(p.Book.Trade,new Guid(first,7,9,1,2,3,4,5,6,7,8)); // As in CampaignSmoke.
-            var rods=RodLoad(6);                  // A full chest of rod fish.
             for(;p.Book.Period<most;)
             {
                 while(captain.Buy(p.Book) is Installation item)
@@ -36,17 +35,21 @@ namespace Minnow
                 var c=signing?p.Book.Offers()[offer]:p.Book.Contract;var plan=CampaignCaptain.Plan(p.Book,c);
                 var kit=p.Book.Trade.KitFor(c.Fish,RailKit.None); // What Tin Minnow sails with.
                 Check(BoatOf(plan)!=Boat.TinMinnow || Commercial.KitOf(plan.Buy)==(kit is RailKit.Squid or RailKit.Tuna?RailKit.None:kit),$"{plan.Gear} planned for {c.Fish}, but {kit} is fitted");
-                int catches=CampaignCaptain.Catch(c,plan,0,p.Book.Trade.Capacity).Sum(box=>Harbor.Price(box.Sum(x=>x.Cents(0,c.List)),false)); // Dollars his day brings.
-                Check(c.List==Prices.First || catches>=plan.Day*Region.Of(c.Region).Share/100*7/8,$"his boxes of {c.Fish} bring only ${catches}");
                 for(int day=1;day<=c.Days;day++)
                 {
                     Check(p.Depart(1,p.Book.Revision,offer),"depart");
-                    var state=plan.Gear=="Rods"?rods:default;
-                    if(plan.Gear!="Rods")
+                    Fishery state=default;
+                    if(plan.Gear=="Rods")
+                    {
+                        var boat=new Trip().w;Check(boat.TestFill(c.Fish==MarketFish.Pollock,CampaignCaptain.RodSize(c,plan)),"rod boxes"); // As in CampaignSmoke.
+                        state=boat.Fishing;
+                    }
+                    else
                         foreach(var box in CampaignCaptain.Catch(c,plan,0,p.Book.Trade.Capacity))
                             Check(p.TransferCargo(p.Book.Generation,p.Book.CargoRevision,ref state,box),$"box {box[0].Slot} of {c.Fish}");
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),state) && p.Pay(1,p.Book.Revision,new[]{25}),"sold and paid");
+                    Check(p.Book.Last.Gross>=plan.Day*Region.Of(c.Region).Share/100*7/8,$"${p.Book.Last.Gross} is no good day's money for {c.Fish} in {c.Region}"); // As CampaignSmoke asks.
                 }
                 Check(p.Book.Stage==TripStage.Cleared,$"${p.Book.Banked} of ${c.Target} for {c.Fish} in {c.Region} with {plan.Gear}");
                 captain.Cleared(c,plan);

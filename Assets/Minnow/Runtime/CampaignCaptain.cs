@@ -47,6 +47,14 @@ namespace Minnow
             return Enumerable.Range(0,desk.Length).Where(i=>Plan(b,desk[i])!=null).OrderBy(i=>Gear.Contains(Plan(b,desk[i]).Gear))
                 .ThenBy(i=>Places.Contains(desk[i].Region)).ThenBy(i=>Boats.Contains(BoatOf(Plan(b,desk[i])))).First();
         }
+        // The size number of the rod fish that make a full chest of 24 worth a good day. Near the dock usual ones can't, so they are as large as those far out.
+        // eighths: how much of a good day to bring, as in Catch.
+        public static int RodSize(Contract c,CatchPlan plan,int eighths=7)
+        {
+            int goal=plan.Day*Region.Of(c.Region).Share/100*eighths/8*100+300,size=FishMark.Usual; // Cents. The $3 cover the rounding of six boxes to whole dollars.
+            while(size<FishMark.Steps && FishMark.Worth(Prices.Rod(c.List),size,Prices.Power(c.Fish,c.List))*24<goal)size++;
+            return size;
+        }
         // One day's catch, iced and boxed, or alive in the wells: seven eighths of a good day, the most any contract asks for. One entry for each box or basket.
         // clock: trip tick now. room: box places aboard. aboard: what the crew has booked itself today, which counts. Null for nothing.
         // eighths: how much of a good day to bring, 8 for all of it.
