@@ -103,6 +103,7 @@ namespace Minnow.Editor
             Boat();
             Business(dock);
             Quay(house,door,dock,hook,stacks);
+            Row();
         }
         void Boat()
         {

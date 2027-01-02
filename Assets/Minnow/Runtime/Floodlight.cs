@@ -12,8 +12,9 @@ namespace Minnow
         static readonly Color Warm=new Color(1,.86f,.67f);
         // parent: what the lamp hangs on. from: the lamp. at: the middle of what it lights. Both in the parent's metres. lux: light there.
         // cone: degrees across. inner: share of the cone, in percent, that is lit in full before the light starts to fade toward the edge.
+        // fade: a camera farther away than this does not draw it, metres. Returns the light, for a caller that wants another colour.
         // shortcut: no shadows, so light also reaches under decks and roofs. Add them if that shows, at a cost in frame time.
-        public static void Hang(Transform parent,Vector3 from,Vector3 at,float lux,float cone=110,float inner=0)
+        public static Light Hang(Transform parent,Vector3 from,Vector3 at,float lux,float cone=110,float inner=0,float fade=250)
         {
             var lamp=new GameObject("Floodlight").AddComponent<Light>();
             lamp.transform.SetParent(parent,false);
@@ -26,8 +27,9 @@ namespace Minnow
             lamp.lightUnit=LightUnit.Candela;lamp.intensity=lux*way.sqrMagnitude; // Light falls with the square of the distance.
             lamp.range=way.magnitude*3;                         // Fades to nothing here, metres.
             lamp.color=Warm;lamp.shadows=LightShadows.None;
-            data.fadeDistance=250;                              // Costs nothing for a camera farther away, metres.
+            data.fadeDistance=fade;
             data.volumetricDimmer=0;                            // No glowing cones in haze.
+            return lamp;
         }
         // A lantern on the harbor quay of a charted region. lamp: its underside, world metres. floor: height of the planks.
         // On the open yard at the water it also shines up to 3 m out from the wall behind it, or most of its light would fall on that wall.

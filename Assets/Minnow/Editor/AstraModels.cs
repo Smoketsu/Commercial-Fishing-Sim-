@@ -23,7 +23,7 @@ namespace Minnow.Editor
 
         // Models with words or numbered dials painted on them, besides those named ...Signs or QuaySign... Their colours keep full size on Low graphics.
         static readonly string[] Words={"IntakePanel","PowerBoard","EngineBoard","BridgeGauges","HeronControls","QuayScale","QuayNameBoard","QuayBoatBoard","CircBox","HeronLine","BeerCan","Cigarette",
-            "BridgeGlow","BridgeOutfit","RaveButton","LooseGear","ShipChartTable","MossBoat","MinnowRing","QuayCrane","HaulerBrake","ShipCrane","CraneStand"};
+            "BridgeGlow","BridgeOutfit","RaveButton","LooseGear","ShipChartTable","MossBoat","MinnowRing","QuayCrane","HaulerBrake","ShipCrane","CraneStand","RowGate","RowBarCounter","RowSlot","RowRoulette","RowCage"};
 
         void OnPreprocessTexture()
         {
@@ -89,10 +89,11 @@ namespace Minnow.Editor
                 material.SetFloat("_MetallicRemapMin",0);material.SetFloat("_MetallicRemapMax",1);
                 material.SetFloat("_SmoothnessRemapMin",0);material.SetFloat("_SmoothnessRemapMax",1);
                 if(name=="CodEnd")material.SetFloat("_DoubleSidedEnable",1); // Its loose strands are single sheets, also seen from below.
-                if(name=="BridgeGlow")                           // Lit screens and lamps of the Northbound's bridge, as bright as her other displays.
+                bool neon=name.StartsWith("RowNeon");            // The signs of Lantern Row, bright enough to draw the eye by night.
+                if(name=="BridgeGlow" || neon)                   // Lit screens and lamps of the Northbound's bridge, as bright as her other displays.
                 {
                     material.SetTexture("_EmissiveColorMap",Load<Texture2D>(stem+"-Colour.png"));
-                    material.SetColor("_EmissiveColor",Color.white*3500); // Nits.
+                    material.SetColor("_EmissiveColor",Color.white*(neon?9000:3500)); // Nits.
                     material.SetFloat("_EmissiveExposureWeight",1);
                 }
                 if(File.Exists(stem+"-Glow.png"))                // The glass of its lamps in the colour of their light, see Tools/Astra/glow.py.

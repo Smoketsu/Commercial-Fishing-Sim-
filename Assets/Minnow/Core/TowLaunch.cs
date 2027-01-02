@@ -80,8 +80,9 @@ namespace Minnow
                 {
                     V side=Soundings.Unit(a);
                     if(V.Dot(side,way)<-.3f)continue;
+                    V beam=new V(side.Z,0,-side.X)*HalfWide; // From her middle to her side, so she clears the corners of piers.
                     float run=0;
-                    while(run<160 && depth(wait+side*(run+1))>=2.5f)run++;
+                    while(run<160 && Min(depth(wait+side*(run+1)),Min(depth(wait+side*(run+1)+beam),depth(wait+side*(run+1)-beam)))>=2.5f)run++;
                     float score=run+15*V.Dot(side,harbor);
                     if(score>most && run>20){most=score;launch.Entry=wait+side*run;}
                 }

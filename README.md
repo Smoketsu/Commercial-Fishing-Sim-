@@ -51,7 +51,7 @@ More detail: [the navigator](Docs/Navigator-Guide.md) · [reading a school and f
 
 **Practice → More → Start or resume a test company** in the main menu makes a separate company where the host can add money, fit gear, pick the day, weather and time, and sail alone. It never touches a real save. See the [test menu guide](Docs/Test-Menu.md).
 
-Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor-1.7.md) and shop at the quay.
+Between trips, press **Esc** at the desk to [walk around the harbor](Docs/Harbor-1.7.md) and shop at the quay. A pier at its south end, [Lantern Row](Docs/Lantern-Row.md), has a bar, a casino and Madam Pearl's, where you spend your own wages.
 
 ## Practice trials
 
