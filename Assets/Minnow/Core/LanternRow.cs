@@ -204,7 +204,7 @@ namespace Minnow
             if(won<0 || !CanWager(peer,price) || WalletOf(peer)-price>int.MaxValue-won)return false;
             var next=PortCodec.Copy(Book);                 // The book that takes the change.
             next.Members[next.Seat(peer)].Wallet+=won-price;
-            return Commit(next) || Frozen;                 // A failed save freezes play until the retry, which still books this, so it counts.
+            return Commit(next,true) || Frozen;            // A failed save freezes play until the retry, which still books this, so it counts.
         }
     }
 }

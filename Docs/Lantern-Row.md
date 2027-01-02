@@ -32,6 +32,15 @@ The reels and the ball take three seconds. The host books the result at once, bu
 
 Crew mates hear the machine, the ball and the door. Someone who is at Madam Pearl's is out of sight until they come out. When the captain departs, everyone is brought aboard from wherever they are. A dropped connection or a failed save never loses or doubles a bet: the host saves each one before it shows, as it does with a purchase.
 
+Money that only moves between wallets does not raise the company's `Revision` (`purse` in `Payday.Commit`). So the desk does not blink for the others, and the captain's orders are not refused, each time someone plays. Dice on the quay work the same way.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `purse` | `Payday.Commit` | Only wallets changed, so `Revision` stays |
+| `Synced` | SeaTrial.Payday.cs | What the newest snapshot and company report together allow |
+| `ShownScreen` | SeaTrial.Payday.cs | The same for the picture: still the desk while the two arrive apart in port |
+| `ScreenState` | SeaTrial.Payday.cs | The same for keys, mouse and signs: `ShownScreen` while this player walks the quay, otherwise `Synced` |
+
 ## For developers
 
 `Core/LanternRow.cs` holds the places, walls, prices, odds and host rules. `InletArt.Row.cs` draws them. Lengths are metres from `Harbor.Berth`, and a tick is 1/50 second.

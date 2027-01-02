@@ -42,9 +42,12 @@ namespace Minnow
             if(net.IsServer && company!=null && company.Book.Seat(sender)>=0) publish=true;
         }
         bool Sailing=>!returnClock.Active && (company==null || (!company.Frozen && company.Book.Stage==TripStage.Sailing));
-        PortView ScreenState=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.BookGeneration,latest.RecoveryClock.Active,board);
+        // What the newest snapshot and report together allow. Waiting until both tell of the same company.
+        PortView Synced=>PortSync.Resolve(latest.Tick>0,latest.DayClock,latest.BookRevision,latest.BookGeneration,latest.RecoveryClock.Active,board);
         // The same, but still the desk while a report and its snapshot arrive apart in port.
-        PortView ShownScreen=>ScreenState==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:ScreenState;
+        PortView ShownScreen=>Synced==PortView.Waiting && latest.DayClock<0 && board!=null && board.Stage!=TripStage.Sailing?PortView.Desk:Synced;
+        // Decides the keys, the mouse and the signs. Someone walking the quay keeps them while the two arrive apart. The desk waits, because its buttons need the newest books.
+        PortView ScreenState=>ashore?ShownScreen:Synced;
         bool AtPier=>ScreenState==PortView.Desk;
         Training SkillsOf(ulong id)
         {

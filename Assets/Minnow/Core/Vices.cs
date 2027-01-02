@@ -182,7 +182,7 @@ namespace Minnow
             next.Members[next.Seat(loser)].Wallet-=stake;
             next.Members[next.Seat(winner)].Wallet+=stake;
             // A failed save freezes play until the retry, which still pays this bet, so it counts.
-            return next==Book || Commit(next) || Frozen;
+            return next==Book || Commit(next,true) || Frozen;
         }
     }
 }
