@@ -169,7 +169,7 @@ Nothing here needs a published version except points 5 to 9.
 | `draft`, `plan` | same | The plan before the first move, and from then until the swap is over. While `plan` exists nothing is deleted |
 | `started`, `undone` | same | The script's answer that it can do the plan, with the id it was started with, and why it put everything back |
 | `Stamp`, `ReadStamp` | `Core/Updater.cs` | Write and read `Minnow_Data/Update.txt`: the version in the first line, the public key after it |
-| `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops, or one more than there are to stop after the last |
+| `Swap` | same | The PowerShell script. `Game`: the process to wait for. `Id`: the plan's id. `Patience`: how often it tries to move a file in use, every half second. `Cut`: only for tests, the move before which it stops, or one more than there are to stop after the last. With 99 it stops nowhere, but fails to ask Windows about OneDrive folders |
 | `$again`, `$files`, `$was`, `$steps`, `$asides`, `$ins` | in `Swap` | True when it goes on with a plan that was already begun. The new files, the old ones, the moves, where each part of the old version goes, and where each part of the new one comes from |
 | `$lines`, `$text` | in `Swap` | The plan's lines, and all but the last as one text |
 | `Get-Hash`, `Test-Files`, `Move-Soon`, `Clear-Empty` | in `Swap` | Take a fingerprint, compare files in `$place` with a `$list` from the plan (`$full`: by fingerprint, not only by length), move something and try again while it is in use, and delete a folder without files |

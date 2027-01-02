@@ -582,6 +582,7 @@ namespace Minnow
         /// Starts the script that checks the new version and swaps the two once the game has closed. It ends in Leaving, and then the game must quit, or in Failed.
         /// game: number of the process to wait for. patience: how often the script tries to move a file that is in use, half a second apart.
         /// cut: only for tests. The script ends without a word before this move, like in a power cut. One more than there are is after the last. 0: never.
+        /// 99: nor then, but it cannot ask Windows about OneDrive folders, as when a virus scanner forbids it.
         /// </summary>
         public Task Install(int game,int patience=60,int cut=0)
         {
@@ -687,6 +688,7 @@ function Test-Plain($path)
         $script:asked=$true
         try
         {
+            if($Cut -eq 99){throw}
             Add-Type -Namespace Minnow -Name Cloud -MemberDefinition '[DllImport(""ntdll"")] public static extern sbyte RtlSetProcessPlaceholderCompatibilityMode(sbyte mode);'
             [void][Minnow.Cloud]::RtlSetProcessPlaceholderCompatibilityMode(1)
         }

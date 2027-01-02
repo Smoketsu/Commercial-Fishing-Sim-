@@ -336,8 +336,6 @@ namespace Minnow
             var (secret,open)=UpdateKeys();
             string one=Path.Combine(root,"one"),two=Path.Combine(root,"two");
             System.Diagnostics.Process Start(string file,string words="")=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file,words){UseShellExecute=false,CreateNoWindow=true});
-            string temp=Environment.GetEnvironmentVariable("TEMP"),tmp=Environment.GetEnvironmentVariable("TMP");
-            void Temp(string folder){Environment.SetEnvironmentVariable("TEMP",folder??temp);Environment.SetEnvironmentVariable("TMP",folder??tmp);} // Of the programs started from here on. null: as it was.
             try
             {
                 WriteBuild(one,("Minnow.exe",program.Concat(new byte[]{1}).ToArray()),("Minnow_Data/level0",Noise(1,50000)),("Minnow_Data/gone",Noise(2,10)),("Dropped.dll",Noise(3,10)));
@@ -365,7 +363,7 @@ namespace Minnow
                     // "odd" marks the old version's data as something Windows does not know. "parent" replaces a folder of the player's in it with a link to another folder.
                     // "later" does that to the folder "old", while a move waits. "named" puts one where a file of the old version was.
                     // "closed" keeps the script from looking into the old version's data when it goes on. That is before the 10th move.
-                    // "cloud" makes the game's folder one like in OneDrive. With "refused" PowerShell also fails to ask Windows to hide that.
+                    // "cloud" makes the game's folder one like in OneDrive. With "refused" the script also fails to ask Windows to hide that.
                     // "link" replaces the folder "old" with a link to another folder, others vanish. With "old" goes the last of the player's own files.
                     const string Fresh=Updater.Work+"/new/",Old=Updater.Work+"/old/",Mine="Minnow_Data/Mods/mine",Late="Minnow_Data/late",Level="Minnow_Data/level0",Gone="Minnow_Data/gone";
                     foreach(var (busy,cut,lose) in new[]{(false,0,""),(true,0,""),(false,0,Fresh+"Minnow.exe"),(false,0,Fresh+Level),(false,5,Fresh+"Minnow.exe"),(false,9,Level),
@@ -381,7 +379,8 @@ namespace Minnow
                         void Lose()
                         {
                             foreach(string file in lose.Split(new[]{'|'},StringSplitOptions.RemoveEmptyEntries))
-                                if(file=="odd")Odd(Path.Combine(work,"old","Minnow_Data"),true);
+                                if(file=="refused")continue;
+                                else if(file=="odd")Odd(Path.Combine(work,"old","Minnow_Data"),true);
                                 else if(file=="cloud")
                                 {
                                     Cloud(game);
@@ -390,7 +389,6 @@ namespace Minnow
                                         look.WaitForExit();Check(look.ExitCode==1024,name+"PowerShell sees something odd: "+look.ExitCode);
                                     }
                                 }
-                                else if(file=="refused")Temp(Path.Combine(root,"nowhere")); // Add-Type needs it for the program it makes.
                                 else if(file=="closed")shut=CreateFileW(Path.Combine(work,"old","Minnow_Data"),0x80000000,0,IntPtr.Zero,3,0x02000000,IntPtr.Zero); // As in UpdateTrip.
                                 else if(file=="link" || file=="parent" || file=="later" || file=="named")
                                 {
@@ -433,7 +431,7 @@ namespace Minnow
                         if(cut==0 && !later)Lose();
                         using(var held=busy?File.OpenRead(Path.Combine(game,"Minnow_Data/level0")):null)
                         {
-                            player.Install(gone,later?20:2,cut).Wait();Check(player.Now==Updater.Step.Leaving,name+"the script runs: "+player.Problem);
+                            player.Install(gone,later?20:2,refused && cut==0?99:cut).Wait();Check(player.Now==Updater.Step.Leaving,name+"the script runs: "+player.Problem);
                             if(later)                       // The 5th move is done, and the 6th one waits for the open file.
                             {
                                 for(int wait=0;!File.Exists(Path.Combine(game,"Minnow.exe")) || File.Exists(Path.Combine(game,Fresh+"Minnow.exe"));wait++){Check(wait<300,name+"the 5th move");Thread.Sleep(100);}
@@ -474,6 +472,7 @@ namespace Minnow
                                 string wrong=cmd.StandardError.ReadToEnd();cmd.WaitForExit();
                                 Check(wrong=="",name+"the repair file says: "+wrong);
                             }
+                        else if(refused && cut>0)Start(Path.Combine(Environment.SystemDirectory,"WindowsPowerShell","v1.0","powershell.exe"),$"-NoProfile -ExecutionPolicy Bypass -File \"{Path.Combine(work,"swap.ps1")}\" -Patience 1 -Cut 99").WaitForExit();
                         else if(cut>0)Check(Updater.Resume(game,gone,1),name+"goes on");
                         Wait();
                         if(shut!=null)                      // The new version is whole, so it may open. The game saves the last file when it can.
@@ -485,13 +484,12 @@ namespace Minnow
                         }
                         if(refused)
                         {
-                            Temp(null);
                             if(cut>0)                       // Some moves are done, so it waits with the plan until PowerShell can ask again.
                             {
                                 Check(File.Exists(plan) && File.Exists(repair),name+"stopped with the plan");
                                 Check(Updater.Resume(game,gone,1),name+"goes on once it is right");Wait();
                             }
-                            else Check(File.ReadAllText(Path.Combine(work,"undone")).Contains("not an ordinary folder"),name+"why nothing moved");
+                            else Check(File.Exists(Path.Combine(work,"undone")) && File.ReadAllText(Path.Combine(work,"undone")).Contains("not an ordinary folder"),name+"why nothing moved");
                         }
                         if(lose.Contains("/old/") && lose.Contains("|"))              // The new version is damaged and a file of the old one is gone. That must not count as done.
                         {
@@ -531,7 +529,7 @@ namespace Minnow
                     }
                 }
             }
-            finally{Temp(null);try{Directory.Delete(root,true);}catch(Exception){}}
+            finally{try{Directory.Delete(root,true);}catch(Exception){}}
         }
     }
 }
