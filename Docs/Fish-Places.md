@@ -86,7 +86,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `MarketFish.JonahCrab` | CommercialHold.cs | 9 | New kind, saved by number |
 | `MarketFish.Skipjack` | CommercialHold.cs | 12 | New kind, saved by number. $37.50 a fish, as a herring |
 | `CommercialHold.Live(kind)` | CommercialHold.cs | | Crab, which are sold alive |
-| Price of a pollock, a Jonah crab | CommercialHold.cs | $25, $75 | As a mackerel and a king crab |
+| Price of a pollock, a Jonah crab | CommercialHold.cs | $25, $25 | As a mackerel and a king crab |
 | `NorthboundShip.Kind`, `CrabGrams` | NorthboundShip.cs | 600 or 5,000 g | The crab of the water she sails, and the weight of one |
 | `PollockGrams` | NetHaul.cs | 1,100 | Weight of a netted pollock |
 | `Moved(c)` | PortCodec.Commercial.cs | | The contract with the fish that took the old one's place |
@@ -105,7 +105,7 @@ The Atlantic pollock is the model `Pollock`, with `PollockFar` for schools and d
 | `FishBake.Worn`, `Live`, `Still` | FishBake.cs | | The mackerel's own parts, a species cut to fit them, and a dead one for the deck |
 | `LoosePollock`, `LooseAlaskaPollock` | BoatBuilder.cs | | Dead pollock for the Blue Heron's deck |
 | `NorthboundView.Dress`, `dressed`, `crab` | NorthboundView.cs | | Puts the right crab aboard, which kind it is, and every one of them |
-| `NorthboundPotTrial.Fill(name)` | NorthboundPotTrial.cs | 14 | Crab in a hauled pot |
+| `NorthboundPotTrial.Fill(name)` | NorthboundPotTrial.cs | 28 | Crab drawn in a hauled pot, in two layers of 14 |
 | `MarketFish.Salmon`, `SalmonRun.Kind` | CommercialHold.cs, SoundingSalmon.cs | 10 | New kind, saved by number, and the same for a school |
 | Price of a salmon, `SalmonGrams` | CommercialHold.cs, NetHaul.cs | $37.50, 2,700 g | As a herring, and the weight of a usual one |
 | `SalmonRun.Stream`, `Closed` | SoundingSalmon.cs | 450 east, 1,230 north; 457 m | The stream, and how far round it nets are closed |

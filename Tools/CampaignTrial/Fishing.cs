@@ -104,7 +104,7 @@ namespace Minnow
             int Best()=>t.W.Grounds.Groups.Where(g=>g.Species==kind).OrderByDescending(g=>g.Feeding).First().Id;
             for(int tick=1;tick<=ticks && !(ship.Full && stower!=null && stower.Done && ship.Plant.Raw==0);tick++) // Full counts fish still on the benches, so finish those too.
             {
-                if(hand==null || stower.Done && hand.AtNet==false && ship.Plant.NetPhase==0 && ship.Plant.Raw==0){int bay=Array.FindIndex(ship.Plant.Count,0,6,n=>n==0);if(bay<0)break;hauls++;before=ship.Plant.Count.Sum();stower=new HeronCrew(true,4,bay);hand=new HeronCrew(false,8);ship.Stow(null);}
+                if(hand==null || stower.Done && hand.AtNet==false && ship.Plant.NetPhase==0 && ship.Plant.Raw==0){int bay=Array.FindIndex(ship.Plant.Count,n=>n==0);if(bay<0)break;hauls++;before=ship.Plant.Count.Sum();stower=new HeronCrew(true,4,bay);hand=new HeronCrew(false,8);ship.Stow(null);}
                 live.Follow(ship,1);byte[] data=ShipPacket.Write(ship,1);
                 if(tick%4==1)guest.Read(data);else guest.Plant?.Step();
                 bool work=ship.Plant.Raw+ship.Plant.Sorted+ship.Plant.Cut+ship.Plant.Waiting>0 || Array.Exists(ship.Plant.Crew,h=>h.Box) || ship.Plant.Drop>0;
@@ -122,7 +122,7 @@ namespace Minnow
         // Four pots out, 14 m apart. Each one that comes up goes over the side again in the same place as soon as its basket is in a well.
         static int CrabDay(int ticks,V ground,int seed,out string note)
         {
-            var t=new CrabTrip(hands);var ship=t.Ship;var log=new List<string>(); // log: minutes at which each basket was latched.
+            var t=new CrabTrip(hands,seed);var ship=t.Ship;var log=new List<string>(); // log: minutes at which each basket was latched.
             var hold=new CommercialHold(1,20);
             int well=0,was=-1;const int pots=4;CrabCrew New(bool winch)=>new CrabCrew(winch,well,pots); // well: place for the next basket. was: pots down when the boat was last moved. 
             var winch=New(true);var guide=New(false);

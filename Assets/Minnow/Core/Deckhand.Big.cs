@@ -282,15 +282,18 @@ namespace Minnow
             bool more=stowed>0 && down+used<NorthboundShip.Baskets; // Another pot can go down.
             if(s.Hooks(hull))
             {
-                Doing=s.BuoyCrab<NorthboundShip.PerBasket?more?"Move on for the next pot":"Pot still filling":slow?"Lifting a pot":"Slow down to lift the pot";
-                if(s.BuoyCrab>=NorthboundShip.PerBasket && slow)Do(ref cmd,NorthboundHull.Guide,CrabJob.Recover);
+                Doing=!s.BuoyDone?more?"Move on for the next pot":"Pot still filling":slow?"Lifting a pot":"Slow down to lift the pot";
+                if(s.BuoyDone && slow)Do(ref cmd,NorthboundHull.Guide,CrabJob.Recover);
                 else Go(ref cmd,NorthboundHull.Guide);
                 return;
             }
             V rail=hull.World(NorthboundHull.Launcher);
-            bool ground=CrabGround.Here && Inlet.Range(rail,CrabGround.All[CrabGround.Nearest(rail)].Point)<=CrabGround.Radius-1;
-            if(!more){Doing="Pots are down";Go(ref cmd,NorthboundHull.Guide);return;}
+            int near=CrabGround.Nearest(rail);    // Crab ground closest to the launcher.
+            bool ground=CrabGround.Here && Inlet.Range(rail,CrabGround.All[near].Point)<=CrabGround.Radius-1;
+            bool empty=s.BuoyDone && s.BuoyCrab==0; // The pots in the water stand where no crab are left.
+            if(!more){Doing=empty?"No crab left there, fetch the pots":"Pots are down";Go(ref cmd,NorthboundHull.Guide);return;}
             bool clear=s.BuoyRange<0 || s.BuoyRange>=apart; // Far enough from the pot that the readout names.
+            if(ground && s.Spare(near)<=0){Doing=s.BuoyRange>=0 && !empty?"Pots are down":"No crab left here, try another ground";Go(ref cmd,NorthboundHull.Guide);return;}
             Doing=!ground?"Waiting for crab ground":!clear?"Move on for the next pot":slow?"Ready with the next pot":"Slow down to set a pot";
             if(ground && slow && clear)Do(ref cmd,NorthboundHull.Guide,CrabJob.Launch);
         }

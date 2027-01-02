@@ -13,7 +13,7 @@ Contract one is always the same. From contract two, the game writes three offers
 1. List every open region with every catch it holds, and drop those the company has no gear for and cannot buy gear for.
 2. Pick three. The first needs no purchase. The second prefers a new region, and both prefer a new fish.
 3. Give each one 2 to 4 days, weather from the region's list, and at most one threat.
-4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
+4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days. Crab contracts ask three times the curve (`CatchPlan.Ask`), because crab pays far more a day than what the curve was drawn for.
 5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
 
 Only the fish the buyer asked for counts toward the quota. Everything else is still paid, and the money is the company's. So pollock from the rods earn cash on a herring job, but bring its quota no nearer. Three places say so:
@@ -219,6 +219,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `ThreatRule.Kind`, `Fish`, `Ready` | Region.cs | The threat, the only contracts that meet it, and whether it is finished |
 | `CatchPlan.Fish`, `Gear` | Contracts.cs | The fish, and the gear's name |
 | `CatchPlan.Day` | Contracts.cs | Dollars from one good day at fresh prices |
+| `CatchPlan.Ask` | Contracts.cs | How many times the curve a contract asks: 3 for crab, 1 for everything else. `Day` still limits it |
 | `CatchPlan.Buy`, `Heron` | Contracts.cs | Gear or boat to buy first, and whether it needs the Blue Heron |
 | `Contract.Region`, `Fish`, `Days`, `Target`, `Weather`, `Threat` | Contracts.cs | What the crew signs |
 | `Contracts.Desk`, `PlanFor` | Contracts.cs | Offers as the crew sees them after shopping, and the gear this company would use for one |
@@ -249,7 +250,7 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Blue Heron, mackerel | 1,200 | Twelve boxes, from when her hold took no more. It now takes 96, and the contracts stayed as they were |
 | Blue Heron, pollock | 1,200 | The same |
 | Blue Heron, herring | 1,800 | The same |
-| Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50, from when that was all she could bring. She now holds sixteen at $75 a crab, and the contracts stayed as they were |
+| Northbound, king crab or Jonah crab | 6,000 | Three baskets of 80 at $25. An estimate: [two scripted players](Northbound-Working-Boat.md#what-a-day-brings) who never miss land three or four on the White Shelf and six or seven in Gull Inlet. It was 1,000 while four baskets at $250 were all she could bring |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
 | Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land a full hold of twelve in one landing of 6.8 minutes, walking not counted |
 | Blue Heron poles, skipjack | 900 | Six boxes at $150. Two scripted players land $676 to $938 a day |

@@ -15,9 +15,9 @@ namespace Minnow
         internal CrabGround(string name,float x,float z,int stock){Name=name;Point=new V(x,0,z);Stock=stock;}
         public const float Radius=45; // A pot this close to the middle fishes at the full rate, metres.
         internal static readonly CrabGround[] Gull={
-            new CrabGround("South shelf",160,-300,120),
-            new CrabGround("East hole",390,60,160),
-            new CrabGround("Blue reach",560,250,200)};
+            new CrabGround("South shelf",160,-300,480),
+            new CrabGround("East hole",390,60,640),
+            new CrabGround("Blue reach",560,250,800)};
         public static CrabGround[] All=>Region.Crab??Gull; // In the region the game is in.
         public static bool Here=>Region.Now.Id==RegionId.GullInlet || Region.Crab!=null; // The grounds are in the water she sails.
         public static int Nearest(V p) // Index into All. p: world position.
@@ -39,7 +39,7 @@ namespace Minnow
     }
 
     public enum BasketPlace : byte { None, Hands, Deck, Receiver, Well }
-    // Up to 20 crab that stay together from the sorting table to the sale.
+    // Up to 80 crab that stay together from the sorting table to the sale.
     public struct Basket
     {
         public BasketPlace Place;
@@ -66,10 +66,10 @@ namespace Minnow
         public const int PotCount=4;          // Pots aboard at the start of a day. Trial value.
         public const int Wells=4;             // Live wells, from the design.
         public const int Baskets=CommercialHold.LiveSlots; // Room for baskets: four side by side on the floor of each well. More than a day has time for.
-        public const int PerBasket=20;        // Crab in a full basket, from the design's example.
+        public const int PerBasket=CommercialHold.LiveCount; // Crab in a full pot, and in the basket they are packed in. The design had 20.
         // The crab of the water she sails. Gull Inlet has Jonah crab, as the coast of Maine does. King crab live off Alaska.
         public static MarketFish Kind=>Region.Now.Id==RegionId.GullInlet?MarketFish.JonahCrab:MarketFish.KingCrab;
-        // One crab. King crab: from the design's 100 kg basket. Jonah crab: a male big enough to keep weighs 1 to 2 pounds.
+        // One crab. King crab: from the design's 100 kg for 20. Jonah crab: a male big enough to keep weighs 1 to 2 pounds.
         public static int CrabGrams=>Kind==MarketFish.JonahCrab?600:5000;
         public const int SoakTicks=4*60*50;   // A pot on a crab ground is full after four minutes. Trial value.
         public const float BaitRate=1.5f;     // A pot with bait fills this many times faster: 2 minutes 40 seconds on a crab ground. Trial value.
@@ -105,6 +105,7 @@ namespace Minnow
         public int BuoyRange {get;private set;}=-1;   // Metres from the launcher to the pot in the water that is best lifted next, -1 when none.
         public int BuoyBearing {get;private set;}     // Compass bearing to it, degrees.
         public int BuoyCrab {get;private set;}        // Crab in that pot now.
+        public bool BuoyDone {get;private set;}       // Waiting brings no more: it is full, or holds all that its ground has left. Host only.
         readonly CrabHaulHost[] hosts=new CrabHaulHost[PotCount]; // Rail motion of each pot, null while it is stowed.
         readonly int[] seats=new int[PotCount*2];     // Seat leases for winch and guide of each pot.
         int water;                                    // Ticks during which at least one basket had water.
@@ -123,7 +124,7 @@ namespace Minnow
         // A pot stands on the launcher and has not begun to slide, so people can climb in and out.
         public bool Open=>Rail>=0 && Pose.Phase is SetPhase.Ready or SetPhase.Tilting;
         public int InWell(int place)=>At(BasketPlace.Well,place); // place: 0 to 15, see Basket.Where.
-        int At(BasketPlace place,int where)=>Array.FindIndex(Live,b=>b.Place==place && b.Where==where);
+        int At(BasketPlace place,int where){for(int i=0;i<Baskets;i++)if(Live[i].Place==place && Live[i].Where==where)return i;return -1;} // A loop, because prompts ask many times a frame.
         int Free=>Array.FindIndex(Live,b=>b.Place==BasketPlace.None);
         public bool Full=>Free<0;
         int Stowed=>Array.FindIndex(Pots,p=>p.State==CrabPotState.Aboard);
@@ -132,6 +133,13 @@ namespace Minnow
         static int Soaked(in CrabPot p,int clock)=>
             Math.Min(PerBasket,(int)((clock-p.Since)*(p.Bait?BaitRate:1)*PerBasket/(SoakTicks*(p.Ground==0?PoorBottom:1))));
         int Crab(in CrabPot p,int clock)=>Math.Min(Soaked(p,clock),p.Ground==0?PerBasket:Stock[p.Ground-1]);
+        // Crab on a ground that the pots standing there leave over. 0 or less: another pot would catch nothing. ground: index into CrabGround.All. Host only.
+        public int Spare(int ground)
+        {
+            int left=Stock[ground];
+            foreach(var p in Pots)if(p.State==CrabPotState.Down && p.Ground==ground+1)left-=PerBasket;
+            return left;
+        }
 
         // The pot in the water worth lifting next, or -1: the fullest, and the closest of equals.
         // hull: the boat now. clock: trip clock. reach: how far from the launcher to look, metres.
@@ -331,12 +339,13 @@ namespace Minnow
         // Fills the readout: the pot that E would lift here, or the best one to steer to when none is in reach.
         void Search(Frame hull,int clock)
         {
-            BuoyRange=-1;BuoyCrab=0;
+            BuoyRange=-1;BuoyCrab=0;BuoyDone=false;
             int pot=Buoy(hull,clock);
             if(pot<0)pot=Buoy(hull,clock,float.MaxValue);
             if(pot<0)return;
             V to=Pots[pot].Point-hull.World(NorthboundHull.Launcher); // From the launcher to the buoy.
             BuoyRange=(int)Inlet.Range(to,V.Zero);BuoyCrab=Crab(Pots[pot],clock);
+            BuoyDone=BuoyCrab>=PerBasket || Pots[pot].Ground!=0 && BuoyCrab>=Stock[Pots[pot].Ground-1];
             BuoyBearing=((int)(MathF.Atan2(to.X,to.Z)*57.29578f)+360)%360;
         }
         // The feet are at the winch controls or the rail.
@@ -452,6 +461,8 @@ namespace Minnow
     // Words for the Northbound's stations.
     public static class CrabGuide
     {
+        // Name of a place in the wells: the well, and which of its four baskets. place: see Basket.Where.
+        public static string Spot(int place)=>$"{place%NorthboundShip.Wells+1}{"abcd"[place/NorthboundShip.Wells]}";
         // Prompt for a crew member, or null when no station is in reach. feet: deck position. hooks: a buoy is in reach.
         public static string Hint(NorthboundShip s,int seat,V feet,bool hooks,bool red)
         {
@@ -463,8 +474,8 @@ namespace Minnow
                 case CrabJob.Sort:return $"E  Pack {s.Table} crab";
                 case CrabJob.Lower:return "E  Lower the basket     G  Put down";
                 case CrabJob.Take:return "E  Take the basket";
-                case CrabJob.Seat:return $"E  Set in well {arg%NorthboundShip.Wells+1}     G  Put down";
-                case CrabJob.Latch:return $"E  Latch well {arg%NorthboundShip.Wells+1}";
+                case CrabJob.Seat:return $"E  Set in well {Spot(arg)}     G  Put down";
+                case CrabJob.Latch:return $"E  Latch well {Spot(arg)}";
                 case CrabJob.Pickup:return "E  Pick up the basket";
                 case CrabJob.Clear:return "E  Clear the return pipe";
                 case CrabJob.Power:return "E  Reset breaker";
@@ -477,7 +488,7 @@ namespace Minnow
             {
                 // The hatch is on deck and the wells are below. Name the one on this player's level.
                 bool below=Math.Abs(feet.Y-NorthboundHull.Well(0).Y)<Math.Abs(feet.Y-NorthboundHull.Intake.Y);
-                return (below?"Carry to a free well":"Carry to the intake hatch")+"     G  Put down";
+                return (below?"Carry to a well with room":"Carry to the intake hatch")+"     G  Put down";
             }
             if(s.Back.Count>0 && CrabTable.At(feet))
                 return s.Back.Hurt(seat)?"Pinched   Grab crabs from behind":"Hold LMB  Flick small crab and females overboard";

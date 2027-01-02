@@ -67,9 +67,10 @@ namespace Minnow.Pots
         public void Fill(string name)
         {
             foreach(Transform old in catchLoad)Destroy(old.gameObject);
-            for(int j=0;j<14;j++) // Spread evenly from the middle.
+            for(int j=0;j<28;j++) // Two layers of 14, each spread evenly from the middle.
             {
-                var spot=At(.24*System.Math.Sqrt(j)*System.Math.Cos(j*2.4),j%3==0 ? -.33:-.41,.24*System.Math.Sqrt(j)*System.Math.Sin(j*2.4));
+                double far=.24*System.Math.Sqrt(j%14),way=j*2.4; // Metres from the middle, and the direction.
+                var spot=At(far*System.Math.Cos(way),(j%3==0 ? -.33:-.41)+j/14*.14,far*System.Math.Sin(way));
                 if(add?.Invoke(name,catchLoad,spot,j*83))continue;
                 Box(catchLoad,At(0,-.28,0),At(1.91,.26,1.91),red); // Pot practice, and scenes without that model.
                 break;

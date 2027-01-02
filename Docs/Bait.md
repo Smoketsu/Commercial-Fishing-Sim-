@@ -17,7 +17,7 @@ Status: the rules are checked without Unity. A host and a guest have also gone t
 While you are in there, the two at the pot controls can hold LMB and RMB as always. Their prompt says **Somebody is in the pot! Tip it anyway**. You see it tilt and can still climb out. Once it slides it is too late: you go over the side with the pot, let go of it under water and swim. Bait that did not hang yet is lost. Bait that hangs goes on fishing.
 
 - The bait is eaten when the pot comes up, so every set needs a new jar.
-- The wells take more baskets than a day has time for, so every pot that fills sooner can be one more basket, $1,500. Until version 53 four baskets filled her, and bait only made the day shorter.
+- The wells take more baskets than a day has time for, so every pot that fills sooner can be one more basket, $2,000. Before, four baskets filled her, and bait only made the day shorter.
 - A fall, a storm wave or a player who leaves costs no bait. The jar stands on the bench again.
 - The [hired deckhand](Deckhand.md) chops no bait. It waits with the next pot while you have a jar in your hands or lie in the pot, and never tips you over. Meanwhile it still clears the return pipe, latches wells and takes baskets below.
 - In the wheelhouse the panel shows how many jars are ready, and whether the pot on the launcher has bait.

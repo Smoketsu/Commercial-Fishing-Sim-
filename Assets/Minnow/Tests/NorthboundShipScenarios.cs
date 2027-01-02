@@ -395,9 +395,9 @@ namespace Minnow
             public readonly Command[] Inputs=new Command[6];
             readonly int[] clicks=new int[7];
             public NorthboundShip Ship=>W.Crab;
-            public CrabTrip(int crew)
+            public CrabTrip(int crew,int seed=5) // seed: of the trip. It sets when the return pipe blocks.
             {
-                W.StartTrip(5);
+                W.StartTrip(seed);
                 for(ulong id=1;id<=(ulong)crew;id++)W.Join(id);
             }
             public Action Each; // Runs after every tick when set.
@@ -481,10 +481,10 @@ namespace Minnow
             Check(!ship.Hooks(Ship(home+new V(0,0,60))),"no buoy in reach out here");
             t.Run(NorthboundShip.SoakTicks);
             t.Hull=Ship(home);t.Run(20);
-            Check(ship.BuoyCrab==20 && ship.BuoyRange<2,"the full pot is offered first, "+ship.BuoyCrab+" crab at "+ship.BuoyRange);
+            Check(ship.BuoyCrab==80 && ship.BuoyRange<2,"the full pot is offered first, "+ship.BuoyCrab+" crab at "+ship.BuoyRange);
             int stock=ship.Stock[1];
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift");
-            Check(ship.Table==20 && ship.Stock[1]==stock-20 && ship.Pots[0].State==CrabPotState.Aboard,"twenty crab on the table, got "+ship.Table);
+            Check(ship.Table==80 && ship.Stock[1]==stock-80 && ship.Pots[0].State==CrabPotState.Aboard,"eighty crab on the table, got "+ship.Table);
             t.Hull=Ship(home+new V(0,0,25));
             t.Run(20);Check(ship.Hooks(t.Hull) && !t.Do(1,CrabJob.Recover),"the table must be cleared first");
             // Below with the crab. Only a latched basket gets water and counts.
@@ -492,25 +492,25 @@ namespace Minnow
             Check(ship.Back.Count==CrabTable.Most && !t.Do(1,CrabJob.Sort) && CrabGuide.Hint(ship,0,NorthboundHull.Sorting,false,false).Contains("overboard"),"the throwbacks go first");
             int picked=t.Clean(1);
             Console.WriteLine($"      {CrabTable.Most} crab thrown back in {picked/50} s by a script that never misses");
-            Check(ship.Table==20,"every keeper is still there");t.Must(1,CrabJob.Sort);
+            Check(ship.Table==80,"every keeper is still there");t.Must(1,CrabJob.Sort);
             Check(t.W.Crew[0].Hands==HandPose.Crate && ship.Table==0 && !ship.Stow(null),"both arms full");
             t.Stand(1,NorthboundHull.Intake);t.Must(1,CrabJob.Lower);
             Check(t.W.Crew[0].Hands==HandPose.Idle,"hands free");
             t.Stand(1,NorthboundHull.Receiver);t.Must(1,CrabJob.Take);
-            Check(CrabGuide.Hint(t.Ship,0,NorthboundHull.Receiver,false,false).StartsWith("Carry to a free well") &&
+            Check(CrabGuide.Hint(t.Ship,0,NorthboundHull.Receiver,false,false).StartsWith("Carry to a well with room") &&
                 CrabGuide.Hint(t.Ship,0,NorthboundHull.Intake+new V(0,0,-3),false,false).StartsWith("Carry to the intake hatch"),"the place on this level");
             t.Stand(1,NorthboundHull.Well(2));t.Must(1,CrabJob.Seat);
             Check(!ship.Stow(null),"an open basket is not booked");t.Must(1,CrabJob.Latch);
             var hold=new CommercialHold(1,20);
             bool Commit(CargoItem[] crab)=>hold.Transfer(1,hold.Revision,t.W.Fishing.Hold.Clock,0,crab);
-            Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==20 && hold.Used==0,"booked once, without using a box place");
+            Check(ship.Stow(Commit) && !ship.Stow(Commit) && hold.Aboard==80 && hold.Used==0,"booked once, without using a box place");
             var lot=hold.Batches(t.W.Fishing.Hold.Clock).Single();
-            Check(lot.Cents==150000 && lot.Count==20 && lot.Grams==20*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $1,500");
+            Check(lot.Cents==200000 && lot.Count==80 && lot.Grams==80*600 && lot.Kind==MarketFish.JonahCrab && lot.Slot==22,"a full basket is worth $2,000");
             // The poor pot.
             t.Hull=Ship(home+new V(0,0,-60));t.Run(20);
             t.Stand(1,NorthboundHull.Brake);t.Must(1,CrabJob.Recover);t.Work(1,2,"lift the poor pot after a miss",700);
             Check(t.Misses==1,"a pot that misses the table is lifted again");
-            Check(ship.Table>=3 && ship.Table<=6,"little crab off the ground, got "+ship.Table);
+            Check(ship.Table>=12 && ship.Table<=24,"little crab off the ground, got "+ship.Table);
         });
 
         // Two scripted players take one pot from the launcher to a live well with ordinary input. The one at the rail
@@ -544,7 +544,7 @@ namespace Minnow
                 if(keys.Count>5){var k=keys.Dequeue();t.Inputs[1].Keys=k.held;if(k.job!=CrabJob.None)t.Do(2,k.job);}
                 t.Run();
             }
-            Check(ship.Stow(null) && ship.Booked==1 && ship.Live[0].Count==20,"a full basket, took "+ticks/50+" s");
+            Check(ship.Stow(null) && ship.Booked==1 && ship.Live[0].Count==80,"a full basket, took "+ticks/50+" s");
         });
 
         // Two pots in reach at once, and a winch hand who does not let go after the haul.
@@ -558,11 +558,11 @@ namespace Minnow
             t.Hull=Ship(home+new V(0,0,8));
             int clock=t.W.Fishing.Hold.Clock; // Trip clock now.
             ship.Pots[0].Since=clock-NorthboundShip.SoakTicks;ship.Pots[1].Since=clock-NorthboundShip.SoakTicks/2;
-            t.Run(20);Check(ship.BuoyCrab==20 && ship.BuoyRange>=7,"the fuller of two pots in reach, not the nearer");
+            t.Run(20);Check(ship.BuoyCrab==80 && ship.BuoyRange>=7,"the fuller of two pots in reach, not the nearer");
             t.Hull=Ship(home+new V(0,0,16));
-            t.Run(20);Check(ship.BuoyCrab==10 && ship.BuoyRange<3,"a pot in reach comes before a fuller one out of reach");
+            t.Run(20);Check(ship.BuoyCrab==40 && ship.BuoyRange<3,"a pot in reach comes before a fuller one out of reach");
             t.Hull=Ship(home+new V(0,0,8));
-            t.Run();Check(ship.BuoyCrab==20,"the readout follows within one tick");
+            t.Run();Check(ship.BuoyCrab==80,"the readout follows within one tick");
             t.Must(1,CrabJob.Recover);Check(ship.Rail==0,"the pot on the readout comes up");
             string Hint(NorthboundShip s)=>CrabGuide.Hint(s,0,t.W.Crew[0].Pos,false,false); // The winch hand's prompt on this copy.
             NorthboundShip Guest(){int epoch=-1,tick=0;return NorthboundShip.Read(ship.Write(1,1),ref epoch,ref tick);}
@@ -584,14 +584,14 @@ namespace Minnow
             t.Inputs[0].Keys=Buttons.Reel;t.Run();
             Check(ship.Pose.BrakeTick>=0 && Hint(ship)=="Release LMB  Lower     RMB  Pull in","a new press brakes");
             t.Inputs[0].Keys=0;t.Run();t.Work(1,2,"lift");
-            Check(ship.Table==20 && Guest().Table==20,"its crab is on the table, also for guests");
+            Check(ship.Table==80 && Guest().Table==80,"its crab is on the table, also for guests");
         });
 
         // The hand on the pot table: what it takes, what pinches, and which way things fly.
         static void NorthboundSorting()=>OnNorthbound(()=>
         {
             var t=new CrabTrip(2);var ship=t.Ship;var back=ship.Back;int seq=0;
-            foreach(var (keepers,want) in new[]{(0,0),(1,1),(5,2),(10,3),(20,6)}){back.Load(keepers,3);Check(back.Count==want,keepers+" keepers bring "+back.Count);}
+            foreach(var (keepers,want) in new[]{(0,0),(1,1),(14,2),(40,3),(80,6)}){back.Load(keepers,3);Check(back.Count==want,keepers+" keepers bring "+back.Count);}
             t.Stand(1,NorthboundHull.Sorting);var feet=NorthboundHull.Sorting;
             void One(){back.Load(1,0);back.Strays[0].At=new System.Numerics.Vector2(2.6f,20.2f);back.Strays[0].Yaw=0;} // Its claws point forward.
             void Look(float x,float f,bool down,int ticks=1) // Model metres on the table.
@@ -629,7 +629,7 @@ namespace Minnow
             One();back.Strays[0].At=new System.Numerics.Vector2(CrabTable.Right-.1f,CrabTable.Aft+.1f);t.Run(50);
             Check(back.Strays[0].At.X<CrabTable.Right-.29f && back.Strays[0].At.Y>CrabTable.Aft+.29f,"room behind a crab, at "+back.Strays[0].At);
             // Heavy rolling slides them but never off the table.
-            t.W.Crew[1].Board(NorthboundHull.Brake);back.Load(20,5);var at=back.Strays[0].At;float moved=0;var place=t.Hull.Origin;
+            t.W.Crew[1].Board(NorthboundHull.Brake);back.Load(80,5);var at=back.Strays[0].At;float moved=0;var place=t.Hull.Origin;
             for(int n=0;n<6000;n++)
             {
                 t.Hull=new Frame(place,System.Numerics.Quaternion.CreateFromAxisAngle(V.UnitZ,.24f*MathF.Sin(n*.021f)),V.Zero,V.Zero,place);t.Run();
@@ -691,18 +691,18 @@ namespace Minnow
             Check(ship.Flow && ship.Live[0].Debt<CrabWater.Limit-600 && !ship.Stow(Commit) && CrabGuide.Dry(ship,out _)==null,"recovers slowly, with no warning");
             t.Overheat();t.Run(CrabWater.Limit);
             Check(ship.Live[0].LostAt!=0 && ship.Stow(Commit) && !ship.Stow(Commit) &&
-                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==75000,"a lost grade halves the price once");
+                hold.Batches(t.W.Fishing.Hold.Clock).Single().Cents==100000,"a lost grade halves the price once");
             t.Cool();t.Stand(1,NorthboundHull.Service);t.Must(1,CrabJob.Power);
             // A basket in each well does not fill her. The fifth stands beside the first one.
             for(int n=1;n<5;n++){Catch();t.ToWell(1,n%4);}
-            Check(!ship.Full && ship.Stow(Commit) && hold.Aboard==100 && hold.Used==0 && ship.InWell(0)>=0 && ship.InWell(4)>=0 && ship.InWell(5)<0,"five baskets, two of them in the first well");
-            Check(ship.Stock[1]==60,"crab left on the ground, got "+ship.Stock[1]);
+            Check(!ship.Full && ship.Stow(Commit) && hold.Aboard==400 && hold.Used==0 && ship.InWell(0)>=0 && ship.InWell(4)>=0 && ship.InWell(5)<0,"five baskets, two of them in the first well");
+            Check(ship.Stock[1]==240,"crab left on the ground, got "+ship.Stock[1]);
             // Sixteen do. The next pot stays in the water with its crab. The others are made up here.
             t.Stand(1,NorthboundHull.Brake);t.Stand(2,NorthboundHull.Guide);
             t.Must(1,CrabJob.Launch);t.Work(1,2,"set the last");ship.Ripen();t.Run(10);
-            for(int n=5;n<NorthboundShip.Baskets;n++)ship.Live[n]=new Basket{Place=BasketPlace.Well,Where=(byte)n,Count=20,Id=100+n,Latched=true,Clock=true,Air=t.W.Fishing.Hold.Clock};
-            Check(ship.Full && ship.Stow(Commit) && hold.Aboard==320 && hold.Used==0 && hold.Batches(t.W.Fishing.Hold.Clock).Length==16,"sixteen baskets in the books");
-            Check(ship.Hooks(t.Hull) && ship.BuoyCrab==20 && !t.Do(1,CrabJob.Recover) && ship.Rail<0 && ship.Table==0 && ship.Stock[1]==60,"no lift without room");
+            for(int n=5;n<NorthboundShip.Baskets;n++)ship.Live[n]=new Basket{Place=BasketPlace.Well,Where=(byte)n,Count=80,Id=100+n,Latched=true,Clock=true,Air=t.W.Fishing.Hold.Clock};
+            Check(ship.Full && ship.Stow(Commit) && hold.Aboard==1280 && hold.Used==0 && hold.Batches(t.W.Fishing.Hold.Clock).Length==16,"sixteen baskets in the books");
+            Check(ship.Hooks(t.Hull) && ship.BuoyCrab==80 && !t.Do(1,CrabJob.Recover) && ship.Rail<0 && ship.Table==0 && ship.Stock[1]==240,"no lift without room");
             Check(CrabGuide.Hint(ship,0,t.W.Crew[0].Pos,true,false)=="The live wells are full","says why");
             // What guests see.
             t.Stand(1,NorthboundHull.Brake);
@@ -819,18 +819,18 @@ namespace Minnow
                     PortCodec.ReadReport(PortCodec.Report(p.Book)).Trade.Owns(Installation.Northbound),"she survives a reload, and guests see her");
                 Check(p.Depart(1,p.Book.Revision),"first trip aboard her "+p.Error);
                 var f=default(Fishery);
-                CargoItem[] Basket(int id,int well,int lost,bool old=false)=>Enumerable.Range(0,20).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
-                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost,!old)).ToArray(); // well: place in the wells. old: as the game wrote them before crab went up in price.
+                CargoItem[] Basket(int id,int well,int lost,bool old=false)=>Enumerable.Range(0,old?20:80).Select(n=>new CargoItem(id,n,id,n,MarketFish.JonahCrab,0,
+                    NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,lost,!old)).ToArray(); // well: place in the wells. old: as the game wrote them while a basket held twenty and a crab brought $12.50.
                 bool Land(CargoItem[] c)=>p.TransferCargo(p.Book.Generation,p.HoldRevision,ref f,c);
                 Check(!Land(Basket(101,16,-1)) && Land(Basket(101,15,-1)) && Land(Basket(103,1,-1,true)) && !Land(Basket(102,15,-1)) && Land(Basket(102,0,-1)) && Land(Basket(102,0,0)),
                     "one basket in each of sixteen places, and a grade lost later");
-                Check(!Land(Basket(101,2,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==64,"a latched basket stays, and boxes still fit");
+                Check(!Land(Basket(101,2,-1)) && Land(LoadBoxes(1,MarketFish.Herring)) && p.HoldCount==184,"a latched basket stays, and boxes still fit");
                 Check(PortCodec.ReadReport(PortCodec.Report(p.Book)).Freight.Length==4,"guests see box and baskets");
                 ReturnToBuyer(p);
                 Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),f),"sale "+p.Error);
-                Check(p.Book.Last.Gross==150+1500+750+250,"box, whole basket, half price basket and one from an old save, got "+p.Book.Last.Gross);
+                Check(p.Book.Last.Gross==150+2000+1000+250,"box, whole basket, half price basket and one from an old save, got "+p.Book.Last.Gross);
                 Check(p.Pay(1,p.Book.Revision,new[]{0}),"pay "+p.Error);Resume();
-                Check(p.Book.Last.Gross==2650 && p.Book.Last.Cargo.Length==4,"receipt reloads");
+                Check(p.Book.Last.Gross==3400 && p.Book.Last.Cargo.Length==4,"receipt reloads");
             }
             finally{Directory.Delete(folder,true);}
         }
@@ -862,14 +862,14 @@ namespace Minnow
                     Check(p.Depart(1,p.Book.Revision,offer) && p.Book.Contract.Fish==MarketFish.JonahCrab,"sails for crab");
                     var hold=default(Fishery); // The live catch of this day.
                     for(int well=0;well<4;well++)
-                        Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,20).Select(n=>new CargoItem(101+well,n,101+well,n,
+                        Check(p.TransferCargo(p.Book.Generation,p.HoldRevision,ref hold,Enumerable.Range(0,80).Select(n=>new CargoItem(101+well,n,101+well,n,
                             MarketFish.JonahCrab,0,NorthboundShip.CrabGrams,Custody.Well,CommercialHold.LiveSlot+well,-1,true)).ToArray()),"basket "+well);
                     ReturnToBuyer(p);
                     Check(p.Bell(1,p.Book.Generation,p.Book.Lines,Dock(),hold) && p.Pay(1,p.Book.Revision,new[]{0,0}),"day sold and paid");
                     days++;
                 }while(p.Book.Stage==TripStage.Paid);
                 p=Open(file);
-                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+6000*days,"cleared with crab at $1,500 a basket");
+                Check(p.Book.Continue && p.Book.Period==period && p.Book.Cash==cash+8000*days,"cleared with crab at $2,000 a basket");
             }
             finally{foreach(string end in new[]{"",".lock",".new"})File.Delete(file+end);}
         }

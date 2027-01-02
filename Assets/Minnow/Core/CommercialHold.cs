@@ -37,7 +37,7 @@ namespace Minnow
         internal bool Valid(int tick,int slots)
         {
             bool crab=CommercialHold.Live(Kind);
-            return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<64 &&
+            return Lot>0 && Offset>=0 && Offset<(crab?CommercialHold.LiveCount:16) && School>=0 && Sample>=0 && Sample<(crab?CommercialHold.LiveCount:64) &&
                 (byte)Kind>=1 && (byte)Kind<=(byte)MarketFish.Scallop && (!Prepared || Kind==MarketFish.Cod || crab) &&
                 Air>=0 && Air<=tick && (Ice==-1 || Ice>=Air && Ice<=tick) &&
                 Grams>0 && Grams<=500000 && Size>=-1 && Size<=FishMark.Steps && (Size<0 || CommercialHold.Sized(Kind)) && (byte)Place<=(byte)Custody.Lost &&
@@ -80,7 +80,8 @@ namespace Minnow
     {
         // Live wells of the Northbound. Their baskets come after the boxes and do not use up a box place.
         public const int Racks=96; // Boxes in the twelve racks of the Blue Heron, eight in each.
-        public const int LiveSlot=20,LiveSlots=16,LiveCount=20; // Number of the first basket place, places in the four wells, and crab in a full basket. Place n is in well n%4.
+        public const int LiveSlot=20,LiveSlots=16,LiveCount=80; // Number of the first basket place, places in the four wells, and crab in a full basket. Place n is in well n%4.
+        public const int Most=LiveSlots*LiveCount; // Animals in one hold: sixteen full baskets. The Blue Heron's racks take 384 fish.
         /// <summary>Crab, which are kept and sold alive.</summary>
         public static bool Live(MarketFish kind)=>kind==MarketFish.KingCrab || kind==MarketFish.JonahCrab;
         /// <summary>Fish whose size varies, and with it their price.</summary>
@@ -90,11 +91,11 @@ namespace Minnow
         /// <summary>What one fresh fish of the usual size sells for, cents. See FishMark.Worth for the others.</summary>
         public static int Price(MarketFish fish)=>fish switch {
             MarketFish.Mackerel=>2500, MarketFish.Herring=>3750, MarketFish.Cod=>4000, MarketFish.Halibut=>5500,
-            MarketFish.KingCrab=>7500, MarketFish.Shrimp=>3750, // A scoop of shrimp. The same as a herring until prices are balanced.
+            MarketFish.KingCrab=>2500, MarketFish.Shrimp=>3750, // A scoop of shrimp. The same as a herring until prices are balanced.
             MarketFish.Squid=>3750, // Ten squid. The same again.
             MarketFish.Pollock=>2500, // The same as a mackerel, because the rod boxes count and grade both alike.
             MarketFish.Salmon=>3750, // The same as a herring until prices are balanced.
-            MarketFish.JonahCrab=>7500, // The same as a king crab until prices are balanced.
+            MarketFish.JonahCrab=>2500, // The same as a king crab until prices are balanced.
             MarketFish.Tuna=>60000, // One fish for a day's work until prices are balanced. A real one brings thousands.
             MarketFish.Skipjack=>3750, // The same as a herring until prices are balanced.
             MarketFish.Scallop=>3750, // The same again.
@@ -119,7 +120,7 @@ namespace Minnow
         public bool Transfer(int trip,int revision,int tick,int rodSlots,params CargoItem[] changes)
         {
             if(trip!=Trip || revision!=Revision || tick<Clock || tick>Harbor.DayTicks || rodSlots<0 || rodSlots>6 ||
-                changes==null || changes.Length==0 || changes.Length>512)return false;
+                changes==null || changes.Length==0 || changes.Length>Most)return false;
             var next=new Dictionary<(long,int),CargoItem>(items);
             var seen=new HashSet<(long,int)>();
             foreach(var p in changes)
@@ -129,7 +130,7 @@ namespace Minnow
                 if(items.TryGetValue(key,out var old) && !p.Follows(old))return false;
                 next[key]=p;
             }
-            if(next.Count>512)return false;
+            if(next.Count>Most)return false;
             var samples=new HashSet<(int,int)>();
             var bins=new Dictionary<int,(MarketFish kind,int count)>();
             var wells=new Dictionary<int,long>(); // Basket in each live well.

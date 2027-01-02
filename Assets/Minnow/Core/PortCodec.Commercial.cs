@@ -127,7 +127,7 @@ namespace Minnow
                 b.CounterReady=r.ReadBoolean();b.SimulatedFits=r.ReadBoolean();b.Rail=(RailKit)r.ReadByte();Check(b.Rail<=RailKit.Gill); // Drum: the Blue Heron, for a company with both big boats.
                 b.LoadGrams=r.ReadInt32();b.LoadCount=r.ReadInt32();b.CargoRevision=r.ReadInt32();
                 b.Freight=ReadBatches(r);
-                Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=512 &&
+                Check(b.LoadGrams>=0 && b.LoadGrams<=256000000 && b.LoadCount>=0 && b.LoadCount<=CommercialHold.Most &&
                     b.CargoRevision>=0 && b.Freight.Count(x=>!CommercialHold.Live(x.Kind))<=t.Capacity && b.Freight.Sum(x=>x.Count)<=b.LoadCount &&
                     b.Freight.Sum(x=>x.Grams)<=b.LoadGrams &&
                     (b.Stage==TripStage.Sailing || b.LoadGrams==0 && b.LoadCount==0 && b.CargoRevision==0));
@@ -159,7 +159,8 @@ namespace Minnow
                 bool sized=CommercialHold.Sized(x.Kind);
                 int least=sized?FishMark.Worth(unit,0):crab?CommercialHold.OldCrab:unit; // Cents for the smallest and, on the next line, the largest one.
                 int most=sized?FishMark.Worth(x.Kind==MarketFish.Cod?CommercialHold.CutCod:unit,FishMark.Steps):unit;
-                Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh);
+                Check(x.Fresh>=least*x.Count && x.Fresh<=most*x.Count && x.Fresh%50==0 && x.Cents>=x.Fresh/2 && x.Cents<=x.Fresh &&
+                    (!crab || x.Fresh==least*x.Count || x.Fresh==most*x.Count)); // A basket has one price, the old one or the new one.
             }
             return bins;
         }
@@ -178,7 +179,7 @@ namespace Minnow
         static void ReadCargo(BinaryReader r,Receipt d,Format format,bool sized)
         {
             if(format==Format.Public){d.Cargo=ReadBatches(r);return;}
-            int n=r.ReadUInt16();Check(n<=512);
+            int n=r.ReadUInt16();Check(n<=CommercialHold.Most);
             if(n==0)return;
             d.Items=new CargoItem[n];
             for(int i=0;i<n;i++)

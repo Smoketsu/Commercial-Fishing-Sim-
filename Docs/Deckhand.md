@@ -24,7 +24,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
-| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells. It hangs no [bait](Bait.md), and waits with the pot while you do |
+| Northbound | Stop on crab ground, move 15 m between pots, come back to the buoys | Sets and lifts the pots, sorts, and carries the baskets to the wells. It lifts a pot once waiting brings no more crab, also where the ground is fished empty, sets none where nothing would be left for it, and then asks for another ground. It hangs no [bait](Bait.md), and waits with the pot while you do |
 
 Leaks and a fouled intake come before any other work, also while the deckhand stands by. They hold on when a squall is about to strike.
 
@@ -49,7 +49,7 @@ A Tin Minnow full of rod fish and the other gear, scripted as in the table furth
 | Rods, 24 mackerel, mean of 12 days | 8.1 min | 6.3 min | 5.4 min |
 | Rods, pollock, mean of 12 days | 15 fish in 18 min | 21 fish in 16 min | 24 fish in 7.4 min |
 | Blue Heron, ring net, 11 boxes, before it took whole schools | 3.7 min | 2.5 min | 1.9 min |
-| Northbound, 80 crab | 9.6 min | 8.6 min | 8.2 min |
+| Northbound, four baskets | 9.6 min | 8.6 min | 8.2 min |
 | Squid in 18 min | $450 | $525 | $525 |
 | A leak on Tin Minnow | 37 s | 31 s | 27 s |
 
@@ -75,7 +75,7 @@ Scripted: the boat is held beside the fish, and the player does nothing but stee
 | Blue Heron, ring net | 12 boxes of the first 16 | 3.3 min | $1,050 for mackerel, which is 11 boxes |
 | Blue Heron, shrimp | 9 boxes, $1,350 | 6 min | $1,050 |
 | Blue Heron, scallops | 9 boxes, $1,350 | 11.6 min | $1,050 |
-| Northbound | 80 crab, $6,000, and then the next pots | 8.6 min | $875 |
+| Northbound | 480 crab, $12,000 | 12 min | $5,250 |
 
 The longline leaves boxes empty. Rod fish fill them on the same day. They bring money but don't count for a cod or halibut job.
 

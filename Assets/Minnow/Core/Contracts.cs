@@ -27,6 +27,7 @@ namespace Minnow
         public MarketFish Fish;       // What it catches.
         public string Gear;           // Shown to players.
         public int Day;               // Dollars one good day brings in this fish at fresh prices. Other fish in the same hold don't count toward a quota. Quotas are kept below this.
+        public int Ask=1;             // How many times the curve in Contracts.Quota a contract asks, still within Day. 3 for crab, which pays far more a day than what the curve was drawn for.
         public Installation? Buy;     // Gear to buy first. Null when the starting boat already has it.
         public bool Heron;            // Needs the Blue Heron. A plan that buys the Northbound needs her. The rest need Tin Minnow, because her gear fits neither.
         // A company with both big boats picks one each day, so the plans of both are ready.
@@ -44,8 +45,8 @@ namespace Minnow
             // Twelve boxes from her stern net, a small part of what she can carry.
             new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=1200,Buy=Installation.Heron,Heron=true},
             new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=1800,Buy=Installation.Heron,Heron=true},
-            // Less than one basket of 20 crab at $75. Left as it was when four baskets at $12.50 were all she could bring.
-            new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
+            // Three baskets of 80 crab at $25. Two scripted players land three or four on the White Shelf and six or seven in Gull Inlet. An estimate.
+            new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=6000,Ask=3,Buy=Installation.Northbound},
             // Eight boxes of four scoops at $37.50. Fewer than herring, because each box is picked clean by hand. An estimate.
             new CatchPlan{Fish=MarketFish.Shrimp,Gear="Blue Heron shrimp net",Day=1200,Buy=Installation.Heron,Heron=true},
             // Four boxes of four tens at $37.50. The full six are left for a crew that works the lamps well. An estimate.
@@ -59,7 +60,7 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=900,Buy=Installation.Net},
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=1800,Buy=Installation.Heron,Heron=true},
             // The same as king crab.
-            new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=1000,Buy=Installation.Northbound},
+            new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=6000,Ask=3,Buy=Installation.Northbound},
             // Six boxes of four at $37.50. Two scripted players, one of them on the bait, bring 18 to 25 fish home from two schools. More poles fill the twelve boxes.
             new CatchPlan{Fish=MarketFish.Skipjack,Gear="Blue Heron poles",Day=900,Buy=Installation.Heron,Heron=true},
             // Eight boxes of four at $37.50. Fewer than herring, because every shell is opened by hand and the rock has to go back. An estimate.
@@ -88,7 +89,9 @@ namespace Minnow
         }
         // The most a contract may ask: seven eighths of what good days bring there, the largest share contract one asks of any crew.
         public static int Most(Region place,CatchPlan plan,int days)=>plan.Day*place.Share/100*days*7/8;
-        static int Target(int period,int seats,int days,int most)=>Math.Min(Quota(period)*(70+15*(seats-2))/100*days/3,most)/10*10;
+        // What a new contract asks, in dollars: the curve for this crew and length, times the plan's Ask, but no more than Most.
+        static int Target(int period,int seats,int days,Region place,CatchPlan plan)=>
+            Math.Min(Quota(period)*(70+15*(seats-2))/100*plan.Ask*days/3,Most(place,plan,days))/10*10;
 
         // company: the company's own id, saved with it. period: number of the contract to be signed, 2 or more.
         // seats: crew size, 2 to 6. cash and owns: money and gear when the last contract was cleared, so shopping does not reshuffle the desk.
@@ -135,7 +138,7 @@ namespace Minnow
                 // Threats this job can meet.
                 var threats=next.place.Threats.Where(t=>t.Ready && t.Fish==next.plan.Fish && Meets(next.plan,t.Kind)).ToArray();
                 uint threat=Roll(slot,0,3)%(uint)(threats.Length+1); // Zero is a quiet contract.
-                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,Most(next.place,next.plan,days)),
+                offers.Add(new Contract(next.place.Id,next.plan.Fish,days,Target(period,seats,days,next.place,next.plan),
                     next.place.Weather[Roll(slot,0,4)%(uint)next.place.Weather.Length],threat==0?ThreatKind.None:threats[threat-1].Kind));
                 used.Add((next.place,next.plan));
             }
@@ -174,7 +177,7 @@ namespace Minnow
                 // days always works: there are three lengths, and the other two jobs can only take two of them.
                 var own=PlanFor(now[0],period,cashNow,ownsNow);
                 var more=Enumerable.Range(Shortest,Longest-Shortest+1).Select(days=>
-                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Most(Region.Of(now[0].Region),own,days)),now[0].Weather,now[0].Threat));
+                    new Contract(now[0].Region,now[0].Fish,days,Target(period,seats,days,Region.Of(now[0].Region),own),now[0].Weather,now[0].Threat));
                 desk[i]=now.Concat(more).First(n=>Can(n,i>0) && !desk.Where((d,k)=>k!=i).Any(d=>Same(d,n)));
             }
         }

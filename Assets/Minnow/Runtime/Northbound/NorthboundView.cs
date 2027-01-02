@@ -233,11 +233,11 @@ namespace Minnow
                 return one;
             }
             foreach(var b in baskets)
-                for(int n=0;n<9;n++) // Nine crab stand for the whole basket.
+                for(int n=0;n<18;n++) // Eighteen crab in two layers stand for the whole basket.
                 {
-                    var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f,(n/3-1)*.18f),n*97);
+                    var lying=Add(far,b,new Vector3((n%3-1)*.18f,.08f+n%2*.06f+n/9*.1f,(n/3%3-1)*.18f),n*97);
                     if(lying)lying.localScale*=own?1:.6f; // So that they fit. Jonah crab are small enough.
-                    else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f,(n/3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
+                    else crab.Add(Part(b,new Vector3((n%3-1)*.18f,.14f+n%2*.06f+n/9*.1f,(n/3%3-1)*.18f),new Vector3(.19f,.09f,.15f),shell,PrimitiveType.Sphere).gameObject);
                 }
             foreach(var keeper in loose)
             {
@@ -334,7 +334,7 @@ namespace Minnow
                 buoys[i].SetPositionAndRotation(new Vector3(at.X,sea.DisplayHeight(at),at.Z),
                     Quaternion.Euler(7*Mathf.Sin(Time.time*1.3f+i),i*70,6*Mathf.Sin(Time.time*1.1f+i*2)));
             }
-            for(int i=0;i<loose.Length;i++)loose[i].gameObject.SetActive(i*2<s.Table);
+            for(int i=0;i<loose.Length;i++)loose[i].gameObject.SetActive(i*NorthboundShip.PerBasket<s.Table*loose.Length);
             Throwbacks(s.Back,seat,hand,world,self,me);
             valve.localRotation=Quaternion.Euler(0,s.Blocked?90:0,0);
             foreach(var bar in bars)bar.gameObject.SetActive(false);
