@@ -79,8 +79,8 @@ namespace Minnow.Spill
         // False leaves custody with the caller. One bed per live set, no recycling
         // even after receipt. Retry identity is lot + offset, independent of method.
         // heap: it falls in among others and may lie on them. They then share their place on deck, and DeckPile tells how high each one lies.
-        // Without it every fish has the deck for itself, as in the practice. firm: what Fish.Firm was in the last bed, for one that lay there already, or 0.
-        public bool TrySpill(Tag id, V center, V velocity, float yaw, bool heap = false, float firm = 0)
+        // Without it every fish has the deck for itself, as in the practice.
+        public bool TrySpill(Tag id, V center, V velocity, float yaw, bool heap = false)
         {
             if (Count == Capacity || id.Lot <= 0 || id.Offset < 0 ||
                 !Finite(center) || !Finite(velocity) || !(Math.Abs(yaw) <= 360) || !Fits(center))
@@ -88,7 +88,7 @@ namespace Minnow.Spill
             for (int i = 0; i < Count; ++i)
                 if (pool[i].Id.Lot == id.Lot && pool[i].Id.Offset == id.Offset) return false;
             V d = new V(MathF.Sin(yaw), MathF.Cos(yaw)) * (Spine * .5f);
-            pool[Count++] = new Fish { Id = id, A = center - d, B = center + d, VA = Limit(velocity), VB = Limit(velocity), Firm = firm > 0 ? firm : heap ? Heap : 1 };
+            pool[Count++] = new Fish { Id = id, A = center - d, B = center + d, VA = Limit(velocity), VB = Limit(velocity), Firm = heap ? Heap : 1 };
             return true;
         }
 
