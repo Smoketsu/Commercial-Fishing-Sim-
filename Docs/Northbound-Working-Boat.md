@@ -127,8 +127,8 @@ Scripted, with two players who never miss. The way out and home is sailed, and t
 | Northbound | Blue reach, Gull Inlet | 6 baskets in 11.6 min, the day is over | $12,480 |
 | Northbound | Priest bank, White Shelf | 4 baskets in 8.8 min, the day is over | $21,760 |
 | Northbound | Outer shelf, White Shelf | 3 baskets in 7.6 min, the day is over | $16,320 |
-| Blue Heron, herring | Gull Inlet | 7 schools, without the way between them | $7,300 to $8,600 |
-| Blue Heron, mackerel | Gull Inlet | The same | $5,400 |
+| Blue Heron, herring | Gull Inlet | 5 schools, without the way between them, with the bench games | $4,460 to $4,620 |
+| Blue Heron, mackerel | Gull Inlet | The same | $3,240 to $3,550 |
 | Blue Heron, scallops | One row of beds | 64 bags of 40 | $3,070 |
 
 New crab contracts follow these numbers. For contract five a crew of two is asked for about $5,250 a day in Gull Inlet and $6,720 on the White Shelf, a crew of four for $7,500 and $9,600, and nobody for more than $8,750 and $11,200. A contract that is already signed keeps its quota.

@@ -76,7 +76,7 @@ Some prices per animal are rounded, so that a piece comes to a whole amount.
 
 ## What a day brings
 
-`dotnet run -c Release --project Tools/CampaignTrial -- day` plays it with two scripted players who never miss. The boat is put beside the fish, and only the way out and home is sailed. Real crews land less. "Most asked" is the highest quota a contract can have for one day there.
+`dotnet run -c Release --project Tools/CampaignTrial -- day` plays it with two scripted players who never miss. The boat is put beside the fish, and only the way out and home is sailed. Real crews land less. "Most asked" is the highest quota a contract can have for one day there. Only five or six players are ever asked for that. Two players owe 68% of it at the most.
 
 | Boat and gear | Where | Landed | Sold | Most asked |
 | --- | --- | --- | ---: | ---: |
@@ -86,28 +86,47 @@ Some prices per animal are rounded, so that a piece comes to a whole amount.
 | Tin Minnow, longline | Gull Inlet, cod | 2 to 5 lots of three | $120 to $300, and the rods beside it | $175 |
 | Tin Minnow, squid | Gull Inlet, at night | 1,200 squid | $860 | $612 |
 | Tin Minnow, tuna | Gull Inlet | One or two tuna | $2,390 to $4,170 | $2,100 |
-| Blue Heron, mackerel only | Gull Inlet | 7 hauls | $5,400 | $3,500 |
-| Blue Heron, herring only | Gull Inlet | 7 hauls | $7,300 to $8,600 | $4,812 |
-| Blue Heron, salmon only | The Sounding | 7 hauls | $11,000 | $4,830 |
+| Blue Heron, mackerel only | Gull Inlet | 5 hauls | $3,240 to $3,550 | $2,975 |
+| Blue Heron, herring only | Gull Inlet | 5 hauls | $4,460 to $4,620 | $3,500 |
+| Blue Heron, pollock only | Ice Strait | 4 or 5 hauls | $2,480 to $3,730 | $2,240 |
+| Blue Heron, salmon only | The Sounding | 3 hauls | $2,500 to $2,530 | $2,231 |
 | Blue Heron, scallops | Gull Inlet | 2,560 scallops | $3,070 | $2,450 |
 | Blue Heron, shrimp | Gull Inlet | 36,000 shrimp | $1,800 | $1,575 |
-| Blue Heron, skipjack | Noio Bay | 200 to 280 fish | $4,460 to $6,170 | $2,800 |
+| Blue Heron, skipjack | Noio Bay | Two schools | $4,020 to $7,000 | $2,800 |
 | Northbound, Jonah crab | Gull Inlet | 6 or 7 baskets | $12,480 to $14,560 | $8,750 |
 | Northbound, king crab | White Shelf | 3 or 4 baskets | $16,300 to $21,800 | $11,200 |
 
 So the Northbound earns more than the Blue Heron, as Nate asked.
 
+### The Blue Heron's bench games
+
+Her rows for nets and poles count the time that people need at the benches for sorting, gutting and icing. They were measured on version 55 with `GutBench.ByHand` = 1, so one fish of each box is gutted by hand. The script plays those games faster than people do. So a box waited longer at two benches: 385 ticks more at sorting, which makes 11 seconds, and 295 more at gutting, which makes 6 seconds for the cut and 3 for the ice. That is how fast the testers in Unity were. Without the games she sold $5,400 of mackerel, $7,300 to $8,600 of herring and $11,000 of salmon a day.
+
+One scripted player works all three benches alone. A crew that shares them does better. The sorting games for shrimp and scallops have no extra time in the table.
+
+Whoever changes `ByHand` or the games has to measure again and change `CatchPlan.Day` with it. This is what two players owe for a day at the most, against what the script sold on its worst ground:
+
+| Fish | Good day, `Day` | Two players owe | The script sold | Share |
+| --- | ---: | ---: | ---: | ---: |
+| Mackerel, Gull Inlet | $3,400 | $2,023 | $3,237 | 62% |
+| Pollock, Ice Strait | $3,200 | $1,523 | $2,482 | 61% |
+| Herring, Gull Inlet | $4,000 | $2,380 | $4,463 | 53% |
+| Herring, The Sounding | $4,000 | $2,023 | $3,008 | 67% |
+| Herring, Ice Strait | $4,000 | $1,904 | $2,666 | 71% |
+| Salmon, The Sounding | $3,000 | $1,517 | $2,498 | 61% |
+| Skipjack, Noio Bay | $4,000 | $1,904 | $4,021 | 47% |
+
 ### Near and far
 
-`-- trip GullInlet` sails the Blue Heron for a whole day on three days. She nets every kind she finds, goes from school to school and is home in time. Near is within 700 m of the berth, far is from 900 m out.
+`-- trip GullInlet` sails the Blue Heron for a whole day on three days. She nets every kind she finds, goes from school to school and is home in time. Near is within 700 m of the berth, far is from 900 m out. The time at the benches is counted as above.
 
 | Region | Near | Far |
 | --- | --- | --- |
-| Gull Inlet | $3,990, $3,970, $3,900 | $7,450, $6,790, $3,570 |
-| Bell Bank | $3,120, $3,060, $3,040 | $6,870, $4,550, $4,550 |
-| Needle Sound | $2,760, $2,750, $2,770 | $4,680, $4,680, $4,680 |
+| Gull Inlet | $2,194, $2,913, $2,118 | $2,818, $2,925, $1,324 |
+| Bell Bank | $3,125, $3,061, $3,038 | $4,601, $4,551, $4,551 |
+| Needle Sound | $2,215, $2,140, $2,219 | $2,671, $2,665, $2,686 |
 
-A far day brings about half as much again. One of the nine was worse than staying near, because she found only five schools in time. In the smaller regions the near schools run out after four to six hauls, which is part of the difference.
+A far day brings about half as much again in Bell Bank and a fifth more in Needle Sound. In Gull Inlet it comes to about the same: two far days were better and one was worse, because she found only three schools in time. Before the bench games a far day there brought $3,570 to $7,450 against about $3,950 near the harbor.
 
 ## What did not change
 

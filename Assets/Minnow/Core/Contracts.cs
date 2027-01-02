@@ -44,9 +44,9 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Cod,Gear="Longline kit",Day=200,Buy=Installation.LineKit},
             // Two halibut of $175, less a little for the days that bring one.
             new CatchPlan{Fish=MarketFish.Halibut,Gear="Longline kit",Day=300,Buy=Installation.LineKit},
-            // About two thirds of what seven hauls bring.
-            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=4000,Buy=Installation.Heron,Heron=true},
-            new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=5500,Buy=Installation.Heron,Heron=true},
+            // What a script that never misses sells in a day, with the time people need at the benches, see Docs/Prices.md. Two players owe 52 to 71% of it at the most.
+            new CatchPlan{Fish=MarketFish.Mackerel,Gear="Blue Heron net",Day=3400,Buy=Installation.Heron,Heron=true},
+            new CatchPlan{Fish=MarketFish.Herring,Gear="Blue Heron net",Day=4000,Buy=Installation.Heron,Heron=true},
             // Three baskets of 80 at $68. Two scripted players land three or four.
             new CatchPlan{Fish=MarketFish.KingCrab,Gear="Northbound crab pots",Day=16000,Buy=Installation.Northbound},
             // One landing of 36 scoops at $50.
@@ -57,10 +57,10 @@ namespace Minnow
             new CatchPlan{Fish=MarketFish.Tuna,Gear="Tuna rods and harpoon",Day=2400},
             // The same as mackerel.
             new CatchPlan{Fish=MarketFish.Pollock,Gear="Rods",Day=500},
-            new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=4000,Buy=Installation.Heron,Heron=true},
+            new CatchPlan{Fish=MarketFish.Pollock,Gear="Blue Heron net",Day=3200,Buy=Installation.Heron,Heron=true},
             // Two full sets of 12 at $31.50.
             new CatchPlan{Fish=MarketFish.Salmon,Gear="Net",Day=750,Buy=Installation.Net},
-            new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=6500,Buy=Installation.Heron,Heron=true},
+            new CatchPlan{Fish=MarketFish.Salmon,Gear="Blue Heron ring net",Day=3000,Buy=Installation.Heron,Heron=true},
             // Five baskets of 1,600 crab at $2,080. Two scripted players land six or seven.
             new CatchPlan{Fish=MarketFish.JonahCrab,Gear="Northbound crab pots",Day=10000,Buy=Installation.Northbound},
             // Two scripted players, one of them on the bait, bring $4,400 to $6,200 from two schools.
