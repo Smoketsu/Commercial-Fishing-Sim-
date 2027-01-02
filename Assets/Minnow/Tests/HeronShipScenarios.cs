@@ -760,7 +760,7 @@ namespace Minnow
                             Check(f.At.Y>-1.2f && f.At.Y<5 && MathF.Abs(f.At.X)<6 && f.At.Z>-3 && f.At.Z<11 && MathF.Abs(f.Turn.Length()-1)<1e-3f && MathF.Abs(f.Bend)<.3f || !trawl.Landed && !trawl.Open && pour.Loose==0,$"a fish at {f.At}, bent {f.Bend}");
                         thin=MathF.Min(thin,nets.Spool.On/nets.Spool.Net.Full);
                         if(turned_==turned_)jerk=MathF.Max(jerk,MathF.Abs(nets.Spool.Turned-turned_));turned_=nets.Spool.Turned;
-                        Check(nets.Twine.Count<2400 && nets.Rope.Count<400 && nets.Drops.Count<80,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
+                        Check(nets.Twine.Count<3500 && nets.Rope.Count<560 && nets.Drops.Count<80,$"{nets.Twine.Count} strands, {nets.Rope.Count} ropes and {nets.Drops.Count} drops have room"); // See TrawlView.
                         foreach(var cloth in new[]{nets.Folds,nets.Heart})
                         {
                             Check(cloth.Points.Count==cloth.Ends.Sum()*HeronNets.Sides,"whole rings");
@@ -1011,7 +1011,7 @@ namespace Minnow
                     t.Hull=Hull(t.Hull.Origin+V.UnitZ*(speed*Motor.Dt),speed);t.Run(1);float before=nets.Spool.Turned;
                     nets.Step(plant,t.Hull.Local(trawl.Mouth)+V.UnitZ*HeronHull.Mid,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);
                     if(n<=450)continue;
-                    V end=nets.Corks.First(c=>c.Size>.4f).At;var line=nets.Corks.Where(c=>c.Size<.4f).ToArray();float now=(line[0].At-line[^1].At).Length(); // The headline's floats.
+                    V end=nets.Corks.First(c=>c.Size==HeronNets.Buoy).At;var line=nets.Corks.Where(c=>c.Size<HeronNets.Buoy).ToArray();float now=(line[0].At-line[^1].At).Length(); // The headline's floats.
                     if(n>451)opens=MathF.Max(opens,MathF.Abs(now-wide));
                     wide=now;
                     if(n>451)jump=MathF.Max(jump,(end-last).Length());

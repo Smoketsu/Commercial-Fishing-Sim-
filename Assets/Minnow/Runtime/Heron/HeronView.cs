@@ -287,11 +287,12 @@ namespace Minnow.Heron
             Carried=Load.None;
             if(!fitted)root.SetPositionAndRotation(new Vector3(w.X,w.Heave,w.Z),Quaternion.Euler(-w.Pitch,w.Heading,w.Roll));
             Power(w.Power);
-            Gear(w);Cargo(w);
+            Cargo(w);
             if(w.Trawl!=null){
                 trawl??=new TrawlView(deck,paint,AddGear,Fish,Rod,SeaLevel);
                 trawl.Show(w,me,yaw,pitch,SeaLevel);
             }
+            Gear(w);                             // After TrawlView, which tells how far the drum has turned.
             if(w.Poles!=null){
                 poles??=new PoleView(deck,paint,AddGear);
                 poles.Show(w,me,yaw,SeaLevel);

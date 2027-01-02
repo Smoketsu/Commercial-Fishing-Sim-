@@ -83,7 +83,7 @@ namespace Minnow.Heron
             // The strands of the nets and of the bag.
             StrandMesh Strands(string name,Material look_,int most)=>new StrandMesh(NetRigView.Group(root,name,Vector3.zero),look_,name,most);
             var twine_=Paint("Twine",new Color(.045f,.24f,.21f),0);
-            twine=Strands("Netting",twine_,2400);ropes=Strands("Net ropes",rope,420);
+            twine=Strands("Netting",twine_,3600);ropes=Strands("Net ropes",rope,600);
             var clear=Paint("Running water",new Color(.75f,.85f,.88f),0);clear.SetFloat("_Smoothness",.9f);
             drops=Strands("Dripping water",clear,180);
             var wet_=Paint("Wet netting",new Color(.03f,.15f,.125f),0);wet_.SetFloat("_Smoothness",.5f);
