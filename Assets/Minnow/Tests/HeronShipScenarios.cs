@@ -383,9 +383,22 @@ namespace Minnow
             }
             public void Prepare(ulong id) // One box from the sorting table into this player's arms.
             {
-                Stand(id,-1.3f,5.17f);Must(id,Chore.Sort);
-                Stand(id,-1.3f,6.67f);Must(id,Chore.Cut);
-                Stand(id,-1.3f,8.17f);Must(id,Chore.Pack);
+                for(int bench=0;bench<3;bench++)Bench(id,bench);
+                Must(id,Chore.Pack);
+            }
+            // Plays one box through the game of a bench, as in HeronDeck.Bench. The box ends at the next one, or iced. Returns the ticks it took.
+            public int Bench(ulong id,int bench)
+            {
+                int i=W.Find(id),ticks=0,left=Waiting();var hand=new BenchHand();
+                int Waiting()=>bench==0?Ship.Plant.Raw:bench==1?Ship.Plant.Sorted:0; // Boxes that wait there. For the ice nothing moves on.
+                Stand(id,-1.3f,5.17f+1.5f*bench);Run(1);
+                for(;bench<2?Waiting()==left:Ship.Trawl.Icing.Busy;ticks++)
+                {
+                    Check(ticks<3000,"the game at bench "+bench+" never ends");
+                    Inputs[i]=default;hand.Step(ref Inputs[i],Ship.Trawl,bench,i,W.Crew[i].Pos+V.UnitZ*HeronHull.Mid);Run(1);
+                }
+                Inputs[i]=default;Run(1);
+                return ticks;
             }
             public void Lower(ulong id) // From this player's arms to the bottom of the chute.
             {
@@ -515,7 +528,7 @@ namespace Minnow
             // A box dropped on deck goes back to the ice bench. In the hold it lies on the floor until somebody lifts it.
             t.Prepare(1);t.W.Crew[0].KnockDown();t.Run(1);
             Check(plant.Cut==1 && t.W.Crew[0].Hands==HandPose.Idle,"back on the bench");t.Run(200);
-            t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Lower(1);
+            t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Lower(1); // It is on ice already, so there is no second game.
             t.Stand(2,.4f,8.67f,true);t.Must(2,Chore.Take);
             t.W.Leave(2);t.Run(100);
             Check(plant.Loose.Count(b=>b.On)==1 && ship.Aboard==boxes,"a leaver's crate stays aboard");
@@ -633,7 +646,7 @@ namespace Minnow
                 byte[] data=ShipPacket.Write(t.Ship,1);
                 most=Math.Max(most,data.Length);
                 if(tick%4==1)Check(guest.Read(data) && guest.Plant.Trawl.Loose.Select(f=>f.Mark).SequenceEqual(t.Ship.Trawl.Loose.Select(f=>f.Mark)) &&
-                    guest.Plant.Trawl.Bench.SequenceEqual(t.Ship.Trawl.Bench) && guest.Plant.Trawl.BenchKind==t.Ship.Trawl.BenchKind && guest.Plant.Trawl.Within.Count==0,"guest reads the deck, every fish at its size");
+                    Enumerable.Range(0,3).All(b=>guest.Plant.Trawl.Benches[b].Kind==t.Ship.Trawl.Benches[b].Kind && guest.Plant.Trawl.Benches[b].Fish.SequenceEqual(t.Ship.Trawl.Benches[b].Fish)) && guest.Plant.Trawl.Within.Count==0,"guest reads the deck, every fish at its size");
                 for(int i=0;i<crew;i++)
                 {
                     t.Inputs[i]=hands[i].Step(tick,t.W.Crew[i],i==0?live:guest,i,out var job,out bool alt);

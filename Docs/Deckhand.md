@@ -20,7 +20,7 @@ One player can play the ordinary campaign alone. When only one player is connect
 | [Gillnet](Gillnets.md) | Throw the marker and set the net. Later press V and bring a marker to the hauler | Hooks it, hauls, pulls the fish free and ices them. Fishes with a rod until then and afterwards |
 | Squid | Anchor on the ground. Take the lamps, which pays best | Jigs and ices. Works the lamps too when you do not |
 | Tuna | Stop on the ground. Once one is on, follow it, and tow it at 1 to 6 knots while it bleeds | Baits, chums, and does every job of the fight that you leave open |
-| Blue Heron, ring net | Hold her with the school in the ring | Shoots the net, waits up to 30 seconds for the whole school, hauls it, throws the fish from the deck into the hatch, cuts, packs, and latches the boxes in the racks. It [mends](Net-Mending.md) no net, and waits with this one, the trawl and the shrimp net while you do |
+| Blue Heron, ring net | Hold her with the school in the ring | Shoots the net, waits up to 30 seconds for the whole school, hauls it, throws the fish from the deck into the hatch, [sorts, guts and ices](Bench-Games.md) them, and latches the boxes in the racks. It [mends](Net-Mending.md) no net, and waits with this one, the trawl and the shrimp net while you do |
 | Blue Heron, shrimp | Tow across the mud, then stop | Fits the shrimp net, shoots, hauls, clears the deck, sorts and stows |
 | Blue Heron, scallops | Tow slowly across the bed, then leave the engine in neutral for 5 seconds to have it hauled. When a boulder holds the dredge, neutral for a second or two frees it and the tow goes on | Fits the dredge, shoots, hauls, clears the deck, shucks and stows |
 | Blue Heron, poles | Stop beside the school and take a [pole](Poles.md) | Nets bait, throws it, runs the spray while you hold a pole, clears the deck and stows |
@@ -144,6 +144,7 @@ The longline leaves boxes empty. Rod fish fill them on the same day. They bring 
 | `broken` | true or false | The chute is jammed, or a crate broke the handwheel below. The deckhand locks the feed on deck and frees or mends it below. The panel says "Freeing the chute" or "Mending the handwheel" |
 | `NetBench.Wanted` | true or false | Somebody is [mending the net](Net-Mending.md), or did in the last 5 seconds. The deckhand leaves the net on the drum and the panel says "Waiting for the net to be mended" |
 | `holds` | true or false | It leaves the pot on the launcher, because somebody lies in it or has a jar of [bait](Bait.md). Meanwhile it takes baskets below. A blocked return pipe and a well that is not latched come before any work on a pot |
+| `hand` | | Plays the [games at the Blue Heron's benches](Bench-Games.md) for it |
 | `beat`, `holding` | ticks, false | Time spent on one stray on the sorting table, and whether it is in the hand |
 | `apart` | 15 m | Distance between two pots |
 

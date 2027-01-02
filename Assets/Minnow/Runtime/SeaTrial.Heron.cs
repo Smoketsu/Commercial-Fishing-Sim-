@@ -36,6 +36,8 @@ namespace Minnow
         int heardStrays;                  // Crabs and fish on the sorting table in the last frame.
         int heardThrows,heardLanded,heardShaken,heardBites; // Scoops of bait thrown, fish swung aboard, fish that got off and hooks with a fish on, for all poles together.
         int heardMesh,heardStitches,heardClosed,heardDrags; // Which net lay over the tub in the last frame, its knots and tears that were done, and how often the net had taken somebody along.
+        int heardJunk,heardKeepers,heardGutted,heardIce; // Rubbish and fish on the sorting table, gutted fish, and parts of the box with ice on them in the last frame.
+        bool heardIcing;                  // A box needed ice in the last frame.
         bool heardNip;                    // This player's hand was pinched in the last frame.
         AudioSource netWinch;             // Winch loop of the big boats.
         readonly HeronWatch idlePlant=new HeronWatch{Fitted=true,Trawl=new HeronTrawl()}; // An empty working deck to draw until a trip starts.
@@ -58,8 +60,15 @@ namespace Minnow
 
         // This player stands at the tub with a torn net over it, and the mouse mends it.
         bool Mending=>Plant is HeronWatch w && LineSeat()>0 && w.Trawl.Mend.Busy && NetBench.At(w,LineSeat()-1);
-        // This player works at the table with shrimp or shells on it, at a torn net, or at the Northbound's bait bench. The usual place of the keys would hide what lies nearest to them.
-        bool AtTable=>Crab!=null?Crab.Bench.Busy && LineSeat()>0 && BaitBench.At(CrabFeet(latest.Get(Me))):Mending || Plant is HeronWatch w && LineSeat()>0 && (w.Trawl.Shuck.Busy || w.Trawl.Table.Busy) && ShrimpTable.At(w.Crew[LineSeat()-1]);
+        // The bench with a game that this player stands at, as in HeronDeck.Bench, or -1.
+        int Playing()
+        {
+            if(!(Plant is HeronWatch w) || LineSeat()<=0)return -1;
+            var h=w.Crew[LineSeat()-1];int bench=HeronDeck.Bench(h.Pos);
+            return bench>=0 && w.Trawl.Playing(bench) && ShrimpTable.At(h,bench)?bench:-1;
+        }
+        // This player works at one of the three benches, at a torn net, or at the Northbound's bait bench. The usual place of the keys would hide what lies nearest to them.
+        bool AtTable=>Crab!=null?Crab.Bench.Busy && LineSeat()>0 && BaitBench.At(CrabFeet(latest.Get(Me))):Mending || Playing()>=0;
 
         // The host works out a hand on a sorting table from an average eye height and in deck directions. These are the degrees
         // to add to the camera's yaw and pitch for a short or tall player and for a boat that leans more than the camera, so the hand is where the crosshair is.
@@ -73,7 +82,7 @@ namespace Minnow
             if(Plant==null && Crab==null && !throws || display.Tick==0)return default; // Neither a sorting table nor a harpoon, or nothing shown yet.
             var hull=display.Hull;
             var aim=SortTable.Turn(yaw,pitch,(Quaternion.Inverse(hull.Rotation.U())*Tilt(latest.Get(Me),hull)).N());
-            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?BaitBench.At(CrabFeet(latest.Get(Me)))?BaitBench.Top:CrabTable.Top:NetBench.Beside(latest.Get(Me).Pos+V.UnitZ*HeronHull.Mid)?NetBench.Hands:ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
+            return (Mathf.DeltaAngle(yaw,aim.Yaw),Mathf.Clamp(SortTable.Level(aim.Pitch,Deck.Eye(view.heightTrial),throws?tuna.At.Y:Crab!=null?BaitBench.At(CrabFeet(latest.Get(Me)))?BaitBench.Top:CrabTable.Top:NetBench.Beside(latest.Get(Me).Pos+V.UnitZ*HeronHull.Mid)?NetBench.Hands:Plant?.Trawl.Height(HeronDeck.Bench(latest.Get(Me).Pos+V.UnitZ*HeronHull.Mid))??ShrimpTable.Top),-89.9f,89.9f)-pitch); // The host refuses more than 90.
         }
         public void HostHeronTrial()
         {
@@ -189,7 +198,7 @@ namespace Minnow
             handwheel=job==Chore.Wind && k.eKey.isPressed;
             if((alt || k.eKey.wasPressedThisFrame) && job!=Chore.None && job!=Chore.Wind)
                 local.ShipOrderRpc(latest.Epoch,++shipClick,(byte)job,alt);
-            return crate || Mending && self.Patch==0 || job!=Chore.None && (alt || k.eKey.isPressed); // Mending, the mouse must not also start a throw or a shove.
+            return crate || self.Patch==0 && (Mending || Playing()>=0 && !k.eKey.isPressed && !k.gKey.isPressed) || job!=Chore.None && (alt || k.eKey.isPressed); // At such work the mouse must not also start a throw or a shove. At a bench E still takes the tote or the life ring.
         }
         string ShipHint(Sailor self,string fallback)
         {
@@ -228,7 +237,7 @@ namespace Minnow
             }
             if(ShipGuide.Pile(trawl) is string pile)Row(pile,false);
             if(Plant.Raw+Plant.Sorted+Plant.Cut>0)
-                Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Cut {Plant.Sorted}    Iced {Plant.Cut}",false);
+                Row($"{(trawl.Shuck.Busy?"Shuck":"Sort")} {Plant.Raw}    Gut {Plant.Sorted}    Ice {Plant.Cut}",false);
             Row($"Hold {shipSeen.Booked}    Chute {ShipGuide.Chute(Plant)}",Plant.Fault!=0 || Plant.Damage);
             int open=shipSeen.Aboard-shipSeen.Booked; // Crates the buyer would not count.
             if(open>0 && board!=null && board.Tied)Row($"{open} not latched   Will not sell",true);
@@ -326,9 +335,21 @@ namespace Minnow
             heardKeep=empty?0:Mathf.Max(heardKeep,w.Trawl.Keep);heardRock=empty?0:Mathf.Max(heardRock,w.Trawl.Bag-w.Trawl.Keep);heardPile=w.Trawl.Loose.Count;heardDredge=w.Trawl.Landed;
             heardFast=w.Trawl.Fast;heardBroke=w.Trawl.Broke;heardOver=over;heardShells=shuck.Busy?shells:0;
             var table=w.Trawl.Table;int seat=LineSeat()-1;
-            bool nip=seat>=0 && (table.Hurt(seat) || shuck.Hurt(seat)); // By a crab, or by the knife.
+            var fish=w.Trawl.Fish;var gut=w.Trawl.Gut;var ice=w.Trawl.Icing;
+            bool nip=seat>=0 && (table.Hurt(seat) || shuck.Hurt(seat) || fish.Hurt(seat) || gut.Hurt(seat)); // By a crab, or by the knife.
             if(!first && table.Busy && table.Count<heardStrays)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
-            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,shuck.Busy?"The knife slips into your glove":"A crab pinches you");
+            if(nip && !heardNip)Spot("Slap1",self.Pos+V.UnitY,.5f,Bus.Gear,shuck.Hurt(seat)?"The knife slips into your glove":gut.Hurt(seat)?"The knife slips":"A crab pinches you");
+            int keep=0;for(int k=0;k<FishTable.Most;k++)if(FishTable.Fish(k) && fish.Strays[k].On)keep++; // Fish still on the sorting table.
+            int junk=fish.Count-keep,done=gut.Busy?gut.Now:0,parts=0; // Rubbish on it, fish of the next box that are gutted, and parts of the box at the last bench with ice on them.
+            for(int n=0;n<IceBench.Cells;n++)parts+=ice.Cover>>n&1;
+            if(!first)
+            {
+                if(junk<heardJunk)Spot("Splash",new V(-4,-1.2f,5.1f-HeronHull.Mid),.35f);
+                if(keep<heardKeepers)Spot("Slap2",new V(-2.2f,1,5.9f-HeronHull.Mid),.4f);
+                if(done>heardGutted)Spot("Fish0",new V(GutBench.X,1,GutBench.Z-HeronHull.Mid),.35f);
+                if(parts>heardIce && ice.Busy | heardIcing)Spot("Ice",new V(IceBench.X,1,IceBench.Z-HeronHull.Mid),.35f); // Not for a box that somebody brought back.
+            }
+            heardJunk=junk;heardKeepers=keep;heardGutted=done;heardIce=parts;heardIcing=ice.Busy;
             heardStrays=table.Busy?table.Count:0;heardNip=nip;
             HearMending(w.Trawl,first);HearPoles(w.Poles,first);
             heardOpen=w.Trawl.Open;heardFalling=falling;

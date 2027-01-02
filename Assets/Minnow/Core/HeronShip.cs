@@ -16,6 +16,7 @@ namespace Minnow
         public StockKind Kind;  // Species of the school.
         public byte Crabs,Strays; // Crabs and small fish still among a box of shrimp.
         public int Air,Ice;     // Trip clock when the fish left the water and when the box was iced. Ice is -1 before that.
+        public uint Laid;       // Ice on each part of the box so far, see IceBench.Laid.
     }
 
     // The Blue Heron's working deck in the main game. HeronWatch runs the machines, exactly as in the practice
@@ -73,7 +74,7 @@ namespace Minnow
                 V feet=s.Local?s.Pos:hull.Local(s.World(hull));
                 if(!s.Local && feet.Y>-.9f)feet.Y=0; // A jump ends on this spot.
                 astern|=s.Id!=0 && s.Mode!=Mode.Ghost && HeronHull.CodEnd.Contains(feet,Deck.Radius,1.78f);
-                if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Poles?.PutBack(i);Trawl.Table.Leave(i);Trawl.Shuck.Leave(i);Trawl.Mend.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
+                if(seats[i]!=s.Id){Trawl.PutBack(i);Plant.Poles?.PutBack(i);Trawl.Table.Leave(i);Trawl.Shuck.Leave(i);Trawl.Mend.Leave(i);Trawl.Fish.Leave(i);Trawl.Gut.Leave(i);Trawl.Icing.Leave(i);Plant.Crew[i]=new Hand();seats[i]=s.Id;}
                 var h=Plant.Crew[i];
                 h.Active=s.Id!=0 && s.Mode==Mode.Deck;h.Engaged=s.Patch!=0 || !CrewRules.Available(s,tote,ring);
                 h.Pos=s.Pos+V.UnitZ*HeronHull.Mid;
@@ -151,17 +152,13 @@ namespace Minnow
                     Release(grounds);return false;
                 }
             }
-            if(expected==Chore.Sort && raw.Count>0 && (raw[0].Kind==ShrimpGround.Kind || raw[0].Kind==ScallopGround.Kind))return false; // The table takes it in the next tick.
+            if(expected==Chore.Sort || expected==Chore.Cut && sorted.Count>0 && Gutted(sorted[0].Kind) || expected==Chore.Pack && iced.Count>0 && iced[0].Ice<0)return false; // These are games. The bench takes the box in the next tick.
             int bay=Plant.Bay(h.Pos),crate=Plant.Nearest(h.Pos); // Read before the press moves anything.
             if(!Plant.Use(i,click,expected,alt))return false;
             switch(expected)
             {
-                case Chore.Sort:sorted.Add(Take(raw));break;
                 case Chore.Cut:iced.Add(Take(sorted));break;
-                case Chore.Pack:
-                    held[i]=Take(iced);
-                    if(held[i].Ice<0)held[i].Ice=clock;
-                    break;
+                case Chore.Pack:held[i]=Take(iced);break;
                 case Chore.Return:iced.Insert(0,held[i]);held[i]=default;break;
                 case Chore.Load:chute.Add(held[i]);held[i]=default;break;
                 case Chore.Take:held[i]=Take(chute);break;
@@ -257,12 +254,7 @@ namespace Minnow
                 if(lot.Fish!=0){sorted.Add(lot);Plant.Sorted++;} // Nothing goes on when every one of them was cut to pieces.
             }
             if(!shuck.Busy && raw.Count>0 && raw[0].Kind==ScallopGround.Kind){shuck.Load(Count(raw[0].Fish));Plant.Revision++;}
-            Trawl.ShrimpNext=(sorted.Count>0?sorted[0].Kind:iced.Count>0?iced[0].Kind:default)==ShrimpGround.Kind;
-            // The box HeronView shows on the benches. The shucking table draws its own shells, so then it is the one after them.
-            var front=raw.Count>0 && !(shuck.Busy && sorted.Count+iced.Count>0)?raw[0]:sorted.Count>0?sorted[0]:iced.Count>0?iced[0]:default;
-            Trawl.BenchKind=(MarketFish)(byte)front.Kind;Trawl.Bench.Clear();
-            for(int n=0;n<32;n++)
-                if((front.Fish&(1u<<n))!=0)Trawl.Bench.Add(new FishMark(Trawl.Size(front.School,n),FishMark.FreshAt(front.Air,front.Ice,clock)));
+            StepBenches(clock);
             HeronHull.Bagged=Trawl.Landed;HeronHull.Hanging=!Trawl.Dredging;
             int next=0; // Crates falling from racks this tick took free places in the same order as the racks.
             for(int b=0;b<12;b++)
@@ -286,6 +278,33 @@ namespace Minnow
                 foreach(var s in grounds.Groups)if(s.Species==ScallopGround.Kind){if(Worth(s))Trawl.Beds|=1<<bed;bed++;}
                 InRing=Trawl.Dredging?Trawl.Keep:Trawl.On?Trawl.Bag:Plant.NetPhase==3?Count(haul.Fish):inside;
             }
+        }
+        static bool Gutted(StockKind kind)=>kind!=ShrimpGround.Kind && kind!=ScallopGround.Kind; // Whether the knife goes to it at the second bench.
+        // Moves the boxes that are done at a bench on to the next one, puts new ones there, and notes what lies on each for the screens.
+        void StepBenches(int clock)
+        {
+            var fish=Trawl.Fish;var gut=Trawl.Gut;var ice=Trawl.Icing;
+            if(fish.Clean){fish.Clear();sorted.Add(Take(raw));Plant.Raw--;Plant.Sorted++;Plant.Revision++;}
+            if(!fish.Busy && raw.Count>0 && Gutted(raw[0].Kind)){fish.Load(Count(raw[0].Fish),raw[0].Id);Plant.Revision++;}
+            if(gut.Clean){gut.Clear();iced.Add(Take(sorted));Plant.Sorted--;Plant.Cut++;Plant.Revision++;}
+            int on=iced.FindIndex(l=>l.Id==ice.Box); // The box that got ice in this tick. Somebody may just have put another one in front of it.
+            if(on>=0)
+            {
+                var lot=iced[on];lot.Laid=ice.Laid;
+                if(lot.Ice<0 && !ice.Busy){lot.Ice=clock;Plant.Revision++;}
+                iced[on]=lot;
+            }
+            if(iced.Count==0)ice.Clear();
+            else if(ice.Box!=iced[0].Id)ice.Load(iced[0].Id,iced[0].Ice<0?iced[0].Laid:IceBench.Whole); // One that somebody brought back is ready.
+            for(int b=0;b<3;b++)
+            {
+                var from=b==0?raw:b==1?sorted:iced;var lot=from.Count>0?from[0]:default; // The box at the front of this bench.
+                var box=Trawl.Benches[b];box.Kind=(MarketFish)(byte)lot.Kind;box.Fish.Clear();
+                if(lot.Kind==ShrimpGround.Kind || b==0 && lot.Kind==ScallopGround.Kind)continue; // ShrimpView and ScallopView draw these.
+                for(int n=0;n<32;n++)
+                    if((lot.Fish&(1u<<n))!=0)box.Fish.Add(new FishMark(Trawl.Size(lot.School,n),FishMark.FreshAt(lot.Air,lot.Ice,clock)));
+            }
+            if(!gut.Busy && sorted.Count>0 && Gutted(sorted[0].Kind)){gut.Load(sorted[0].Id,Trawl.Benches[1]);Plant.Revision++;}
         }
         void Land(Population grounds,int clock)
         {
@@ -327,7 +346,7 @@ namespace Minnow
     // of about 450 bytes, up to 2100 with fish all over the deck and crates all over the hold. Every packet is complete, so a lost one needs no repair.
     public sealed class ShipPacket
     {
-        const byte layout=155;                        // Raise when the fields below or in HeronTrawl.Write change.
+        const byte layout=156;                        // Raise when the fields below or in HeronTrawl.Write change.
         public HeronWatch Plant {get;private set;}    // Null until the first packet.
         public int Epoch {get;private set;}=-1;       // Trial the packet belongs to, the same number as Snapshot.Epoch.
         public int InRing,Aboard,Booked,SchoolRange,SchoolBearing; // Same meaning as in HeronShip.
@@ -358,7 +377,7 @@ namespace Minnow
             byte[] plant=HeronWire.Write(s.Plant,0),data=new byte[header+trawl.Length+plant.Length];
             BitConverter.GetBytes(epoch).CopyTo(data,0);
             data[4]=(byte)s.InRing;data[5]=(byte)s.Aboard;data[6]=(byte)s.Booked;
-            data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0)|(s.Trawl.ShrimpNext?4:0)|(s.Plant.Poles!=null?8:0));
+            data[7]=(byte)((s.Tripped?1:0)|(s.Escaped?2:0)|(s.Plant.Poles!=null?8:0));
             BitConverter.GetBytes((ushort)s.SchoolRange).CopyTo(data,8);
             BitConverter.GetBytes((ushort)s.SchoolBearing).CopyTo(data,10);
             data[12]=layout;
@@ -379,7 +398,7 @@ namespace Minnow
             {
                 next=HeronWire.Read(data.AsSpan(split).ToArray(),out _,true);
                 var trawl=new MemoryStream(data,header,split-header);
-                next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));next.Trawl.ShrimpNext=(data[7]&4)!=0;
+                next.Trawl=HeronTrawl.Read(new BinaryReader(trawl));
                 if((data[7]&8)!=0)next.Poles=PoleRig.Read(new BinaryReader(trawl));
                 if(trawl.Position!=trawl.Length)return false;
             }
@@ -424,6 +443,20 @@ namespace Minnow
             if(job==Chore.None && t.Table.Busy && ShrimpTable.At(h) && !t.Holds(seat))
                 return t.Table.Hurt(seat)?"Pinched   Grab crabs from behind":t.Table.Count==0?"Clean":
                     "Hold LMB  Grab a crab or fish, flick it over the side";
+            if(job==Chore.None && !t.Holds(seat))
+            {
+                if(t.Fish.Busy && ShrimpTable.At(h))
+                {
+                    int held=Array.FindIndex(t.Fish.Strays,s=>s.On && s.Seat==seat); // What this player has in their hand.
+                    return t.Fish.Hurt(seat)?"Pinched   Grab crabs from behind":t.Fish.Count==0?"Sorted":held<0?"Hold LMB  Grab a fish and flick it forward, rubbish over the side":
+                        FishTable.Fish(held)?"Flick it forward to the next bench":"Flick it over the side";
+                }
+                if(t.Gut.Busy && ShrimpTable.At(h,1))
+                    return t.Gut.Hurt(seat)?"The knife slipped   Follow the line":t.Gut.Left==0?"All gutted":t.Gut.Seat==seat?"Draw the knife along the line":
+                        t.Gut.Seat>=0?"Somebody has the knife in":"Hold LMB at the ring  Gut the fish   /   "+t.Gut.Left+" left";
+                if(t.Icing.Busy && ShrimpTable.At(h,2))
+                    return t.Icing.Scoop(seat)==0?"Hold LMB on the ice  Fill the scoop":"Hold LMB  Shake ice over the whole box";
+            }
             if(t.Holds(seat))return job==Chore.HangUp?"E  Hang up pusher":(t.Loose.Exists(f=>f.Kind==Rubble.Kind)?"Hold LMB  Push rock out of the port to starboard     G  Put down":"Hold LMB  Walk to push fish     G  Put down");
             if(job==Chore.TakePusher)return "E  Take deck pusher";
             if(job==Chore.None && t.Mend.Busy && NetBench.At(w,seat))
@@ -439,7 +472,10 @@ namespace Minnow
                     $"E  Haul {gear}   /   "+(t.Dredging?some:$"{p.InRing} {(t.Shrimping?"scoops":"fish")} in the {(t.On?"net":"ring")}");
             }
             if(job==Chore.Power && !w.Power)return p.Tripped?"E  Reset breaker":"E  Restore power";
-            if(job==Chore.Cut && t.BenchKind==MarketFish.Scallop && w.Sorted>0 && (w.Raw==0 || t.Shuck.Busy))return "E  Bag the meat  /  "+w.Sorted+" waiting";
+            if(job==Chore.Sort && w.Raw==0)return "Nothing to sort";
+            if(job==Chore.Cut && w.Sorted==0)return "Nothing to gut";
+            if(job==Chore.Cut && t.Benches[1].Kind==MarketFish.Scallop)return "E  Bag the meat  /  "+w.Sorted+" waiting";
+            if(job==Chore.Pack)return w.Cut==0?"Nothing to ice":"E  Take iced crate"+(w.Cut>1?"  /  "+(w.Cut-1)+" more to ice":"");
             string text=HeronUI.Prompt(w,seat);
             return h.Box?text+"     G  Put down":text;
         }

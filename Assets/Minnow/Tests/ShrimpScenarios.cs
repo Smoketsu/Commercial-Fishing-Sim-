@@ -311,15 +311,15 @@ namespace Minnow
             float seconds=PickClean(t,out int thrown);
             Console.WriteLine($"      {bag} scoops in {boxes} boxes, {thrown} crabs and fish thrown out in {seconds:F0} s by a script that never misses, packet up to {most} bytes");
             Check(plant.Sorted==boxes && thrown>=boxes,"every box is picked clean");
-            Check(trawl.ShrimpNext && Seen(t).Plant.Trawl.ShrimpNext,"every screen shows shrimp on the bench");
+            Check(trawl.Benches[1].Kind==MarketFish.Shrimp && Seen(t).Plant.Trawl.Benches[1].Kind==MarketFish.Shrimp,"every screen shows shrimp on the bench");
             for(int n=0;n<boxes;n++)
             {
-                t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);
+                t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Bench(1,2);t.Must(1,Chore.Pack);
                 t.Lower(1);t.Shelve(2,1+n/8*2);
             }
             t.Latch(2);
             t.Run(60);
-            Check(!trawl.ShrimpNext,"the benches are empty");
+            Check(trawl.Benches.All(b=>b.Kind==0),"the benches are empty");
             Check(t.Ship.Stow(commit) && t.Ship.Booked==boxes,"every box is booked");
             return bag;
         }

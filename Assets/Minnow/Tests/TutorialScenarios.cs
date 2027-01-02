@@ -115,9 +115,9 @@ namespace Minnow
             l.On("Haul the net");t.Must(1,Chore.Net);t.Run(310);
             l.On("Take a deck pusher");t.Stand(1,HeronTrawl.Rack.X,HeronTrawl.Rack.Y);t.Must(1,Chore.TakePusher);t.Run(2);
             l.On("Push them down the hatch");t.Must(1,Chore.HangUp);Toss(t); // By hand, which does as well.
-            l.On("Sort a box");t.Stand(1,-1.3f,5.17f);t.Must(1,Chore.Sort);t.Run(2);
-            l.On("Gut it");t.Stand(1,-1.3f,6.67f);t.Must(1,Chore.Cut);t.Run(2);
-            l.On("Pack it in ice");t.Stand(1,-1.3f,8.17f);t.Must(1,Chore.Pack);t.Run(2);
+            l.On("Sort a box");t.Bench(1,0);t.Run(2);
+            l.On("Gut it");t.Bench(1,1);t.Run(2);
+            l.On("Ice it and take it");t.Bench(1,2);t.Must(1,Chore.Pack);t.Run(2);
             l.On("Send it down the chute");t.Stand(1,.6f,8.67f);t.Must(1,Chore.Load);t.Run(100);
             l.On("Climb down to the hold");t.Stand(1,.4f,8.67f,true);t.Run(2);
             l.On("Take the box");t.Must(1,Chore.Take);t.Run(60);

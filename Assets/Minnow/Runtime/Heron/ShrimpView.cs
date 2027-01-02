@@ -12,7 +12,6 @@ namespace Minnow.Heron
         const float bed=.95f,layer=.024f;        // Height of the table's plate above the deck, and of one layer of shrimp, metres. Measured on the models.
         readonly System.Func<string,Transform,Vector3,float,Transform> add;  // Copies a detailed model, see ShipView.AddGear. Null without them.
         readonly Transform table;                // Everything on the sorting table.
-        readonly Transform bench;                // A box of shrimp on the gutting or icing bench.
         readonly List<Transform> heaps=new List<Transform>();                // Shrimp of the box, from aft to fore. A small box shows only the first.
         readonly Transform[] crabs=new Transform[ShrimpTable.Most],fish=new Transform[ShrimpTable.Most]; // One of each for every stray.
         readonly Transform[] claws=new Transform[2*ShrimpTable.Most],pincers=new Transform[2*ShrimpTable.Most]; // Left and right of every crab.
@@ -36,8 +35,6 @@ namespace Minnow.Heron
             for(int row=0;row<11;row++) // Six rows of four on the plate, and five of three on top of the gaps between them.
                 for(int i=0;i<4-row%2;i++)
                     heaps.Add(Heap(table,new Vector3(-2.62f+step*(i+row%2*.5f),bed+layer*(row%2),4.66f+step*.5f*row)));
-            bench=NetRigView.Group(root,"Shrimp bench",Vector3.zero);
-            for(int i=0;i<14;i++)Heap(bench,new Vector3(step*(i%2-.5f),0,step*(i/2-3))); // Two rows on the open edge of the bench, where the fish lie too.
             for(int k=0;k<ShrimpTable.Most;k++)
             {
                 crabs[k]=NetRigView.Group(table,"Crab",Vector3.zero);
@@ -70,15 +67,13 @@ namespace Minnow.Heron
             add?.Invoke("LooseShrimp",heap,Vector3.zero,(at.x*7+at.z*13)*360%360);
             return heap;
         }
-        // The same for a loose scoop on deck.
+        // The same for a loose scoop on deck, and on a bench.
         public void Scoop(Transform parent)=>Heap(parent,Vector3.zero);
 
         // w: machines and crew, with this player looking the way their camera does. me: this player's crew slot. near: share of the way to a new place in this frame.
         public void Show(HeronWatch w,int me,float near)
         {
             var t=w.Trawl.Table;
-            bench.gameObject.SetActive(w.Trawl.ShrimpNext && w.Sorted+w.Cut>0);
-            bench.localPosition=new Vector3(-2.08f,.92f,w.Sorted>0?6.67f:8.17f); // Gutting, then icing.
             table.gameObject.SetActive(t.Busy);
             if(!t.Busy){System.Array.Clear(seen,0,seen.Length);return;}
             for(int i=0;i<heaps.Count;i++)heaps[i].gameObject.SetActive(i*HeronShip.PerBox<t.Scoops*heaps.Count);
