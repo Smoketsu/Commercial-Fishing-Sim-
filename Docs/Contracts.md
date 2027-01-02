@@ -48,14 +48,15 @@ Jobs the crew has seen least often on this desk come first, so paying brings oth
 | Name | Where | What it means |
 | --- | --- | --- |
 | `Reroll` | Commercial.cs | Number 255 in place of an item, so the fee is saved like an order of gear. It is not in the list of gear, and no shop shows it. `Purchase.Reroll` is true for such an order |
-| `RerollStep` | Commercial.cs | $100: the first price, and how much each further one adds. Change the price here. Older saves still open, because each one keeps what was paid |
+| `RerollStep` | Commercial.cs | $100: the first price, and how much each further one adds. Change the price here. Saves are checked against it, as they are against the price of gear. So once players have this button, a change must also let `ValidateRerolls` take the old price |
 | `MostRerolls` | Commercial.cs | 240 in a whole career, because the save counts all orders in one byte. After that the button is gray |
 | `RerollPrice(day)` | Commercial.cs | The next price. `day`: days fished when the last contract was cleared |
 | `RerollCost`, `CanReroll` | Payday.cs | The price now, 0 when there is nothing to replace, and whether the button works |
-| `Reroll(actor, revision, generation, quoted)` | Commercial.cs | The host's check. `actor`: who asked, who must be the captain. `revision`, `generation`: the books they saw. `quoted`: the price they saw, in dollars |
-| `PortAction.Reroll` | Payday.cs | The order a guest sends when they are captain. `A` is the price, `Trip` the generation |
+| `Reroll(actor, revision, quoted)` | Commercial.cs | The host's check. `actor`: who asked, who must be the captain. `revision`: the books they saw. `quoted`: the price they saw, in dollars |
+| `Offered(b)`, `offered`, `offeredTo` | SeaTrial.Jobs.cs | The offers the desk draws, kept until the next report instead of worked out several times a frame. `b`, `offeredTo`: the books they are for |
+| `PortAction.Reroll` | Payday.cs | The order a guest sends when they are captain. `A` is the price |
 | `seen` | Contracts.cs | Offers of this contract that were paid to be replaced. `past` is how many, and mixes up the shuffle. `Shown` counts how many of them were the same fish in the same region |
-| `desk` | PortCodec.Commercial.cs | While a save is checked: whether the offers were on the desk after that day. A fee is only allowed then |
+| `ValidateRerolls`, `fees`, `desks` | PortCodec.Commercial.cs | Checks the fees of a save, and of the books a guest gets. `fees`: all of them, at most 240. `desks`: the days on which offers lay on the desk, because a fee is only allowed then |
 
 Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
 
