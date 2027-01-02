@@ -61,6 +61,7 @@ namespace Minnow.Heron
         // The net goes out. Returns who goes with it, a bit for each crew slot. by: crew slot of whoever lets it out, who stays.
         internal int Snatch(HeronWatch w,int by)
         {
+            Fit(w.Trawl);                              // It can have been fitted in this very tick.
             int over=0;
             for(int i=0;i<6;i++)if(i!=by && Caught(w,i))over|=1<<i;
             if(over!=0){Taken=over;Drags=(Drags+1)&255;}
@@ -74,12 +75,17 @@ namespace Minnow.Heron
             for(int t=0;t<Tears;t++)laced[net,t]=0;
             Worn=(Worn+1)&255;
         }
+        // Looks which net is on the drum. When R has put another one there, every needle is down and nobody's hands are in it.
+        void Fit(HeronTrawl t)
+        {
+            int now=t.Dredging?-1:!t.On?0:t.Shrimping?2:1;
+            if(now==net)return;
+            net=now;Array.Fill(hold,-1);Array.Clear(grip,0,6);
+        }
         // One tick after the crew has moved.
         internal void Step(HeronWatch w)
         {
-            var t=w.Trawl;
-            int now=t.Dredging?-1:!t.On?0:t.Shrimping?2:1;
-            if(now!=net){net=now;for(int n=0;n<Tears;n++)hold[n]=-1;} // R has put another one on the drum.
+            Fit(w.Trawl);
             Spread=net>=0 && w.NetPhase==0;
             Begin();
             for(int i=0;i<6;i++)
@@ -88,7 +94,7 @@ namespace Minnow.Heron
                 var h=w.Crew[i];
                 Work(i,Busy && At(w,i),h.Pos,h.Yaw,h.Pitch,h.Input);
             }
-            Wanted=Busy && Array.Exists(grip,g=>g>0);
+            Wanted=Spread && Array.Exists(grip,g=>g>0); // Also after the stitch that closes the last tear.
         }
         protected override bool Act(int seat,bool down,bool fresh)
         {
