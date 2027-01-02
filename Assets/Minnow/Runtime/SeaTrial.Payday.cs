@@ -26,13 +26,14 @@ namespace Minnow
         bool publish;
         bool testRequest=false; // True only while the test menu is hosting or joining. Picks the test save folder and protocol.
         // Host only. The captain's pick for this contract when the company owns more than one kit. With both bigger boats, Drum takes
-        // the Blue Heron out and None the Northbound, and that pick stays from one contract to the next.
-        // shortcut: not saved, so after a reload the captain picks again. Save it when the save format next changes.
-        RailKit railChoice;
+        // the Blue Heron out and None the Northbound. Null until the captain picks, and again once the contract is done.
+        // shortcut: not saved, so after a reload the game picks again. Save it when the save format next changes.
+        RailKit? railChoice;
         // Host only. The kit to fit next: the captain's pick, or else the one that catches the signed contract's fish.
-        // With both bigger boats it is the pick of boat, unchanged. A contract for squid or tuna always takes their gear on Tin Minnow.
-        RailKit NextRail=>OwnGear(company.Book)?company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None):railChoice!=RailKit.None || TwoBoats(company.Book) || company.Book.Trade==null || company.Book.Continue?railChoice:
-            company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
+        // With both bigger boats it is the boat, in the same way. A contract for squid or tuna always takes their gear on Tin Minnow.
+        RailKit NextRail=>OwnGear(company.Book)?company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None):railChoice is RailKit pick?pick:
+            TwoBoats(company.Book)?Contracts.ForHeron(company.Book.Contract)?RailKit.Drum:RailKit.None:
+            company.Book.Trade==null || company.Book.Continue?RailKit.None:company.Book.Trade.KitFor(company.Book.Contract.Fish,RailKit.None);
         // The signed contract goes out on Tin Minnow with the squid or tuna gear that comes with her, so there is no kit to choose.
         static bool OwnGear(Company b)=>b.Trade!=null && !b.Continue && b.Trade.KitFor(b.Contract.Fish,RailKit.None) is RailKit.Squid or RailKit.Tuna &&
             b.Trade.Fit(RailKit.Squid)==RailKit.Squid;
@@ -78,7 +79,7 @@ namespace Minnow
             PlayerPrefs.SetString(Application.isEditor ? "minnow.editor":"minnow.name",skipper);
             PlayerPrefs.Save();
             net.NetworkConfig.ConnectionData=Encoding.ASCII.GetBytes(profile.ToString("N")+skipper);
-            company=null;board=null;railChoice=RailKit.None;hire=Hire.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
+            company=null;board=null;railChoice=null;hire=Hire.None;nextReportRequest=0;inDesk=false;PutAwayDesk();publish=false;boarding.Clear();reserved.Clear();ResetDesk();
             if(host && payday)
             {
                 if(string.IsNullOrWhiteSpace(slotName) || slotName.Length>16 ||
@@ -176,12 +177,13 @@ namespace Minnow
         void PortTransition(TripStage before)
         {
             var after=company.Book.Stage;
+            if(before!=after && company.Book.Continue)railChoice=null; // That contract is done, and the next one may need the other boat.
             if(before!=after && (after==TripStage.Sailing || after==TripStage.Settlement))
             {
                 reserved.Clear();DismissHand();
                 if(after==TripStage.Sailing)
                 {
-                    FitBoat(BoatFor(company.Book,railChoice));
+                    FitBoat(BoatFor(company.Book,NextRail));
                     Region.Use(Waters(company.Book)); // Before the trip, whose storm and schools depend on it.
                     sim.StartTrip(company.Book.Last.Seed);
                     sim.Refit=company.Book.Trade?.Refit??default; // What the shop has made better on this boat.
@@ -282,7 +284,7 @@ namespace Minnow
                     railChoice=(RailKit)order.Seat;break;
                 case PortAction.Depart:
                     if(order.A<0 || order.A>(int)Hire.OldHand)return; // Before it becomes a byte, where 257 would be a greenhorn.
-                    if(company.Book.Continue && !TwoBoats(company.Book))railChoice=RailKit.None; // The new contract may need the other kit.
+                    if(company.Book.Continue && !TwoBoats(company.Book))railChoice=null; // The new contract may need the other kit.
                     company.Depart(sender,rev,order.Seat,(Hire)order.A);break;
                 case PortAction.Tie:case PortAction.CastOff:case PortAction.Bell:
                     int i=sim.Find(sender);

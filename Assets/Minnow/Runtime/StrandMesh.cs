@@ -72,4 +72,49 @@ namespace Minnow
         }
         public void Dispose()=>Object.Destroy(cloth);
     }
+
+    // One mesh of soft tubes that is built again every frame: gathered netting, and the inside of a full bag. See HeronNets.Cloth.
+    sealed class ClothMesh
+    {
+        readonly Mesh cloth;                  // What the owner's MeshFilter shows.
+        readonly System.Collections.Generic.List<Vector3> points=new System.Collections.Generic.List<Vector3>(); // Corners of all rings.
+        readonly System.Collections.Generic.List<int> faces=new System.Collections.Generic.List<int>(),shown=new System.Collections.Generic.List<int>(); // Triangles, and the rings of each tube that they were made for.
+        readonly GameObject owner;            // Hidden while there is no cloth.
+
+        // owner: gets the filter and the renderer. mat: its look.
+        public ClothMesh(Transform owner,Material mat,string name)
+        {
+            cloth=new Mesh{name=name};cloth.MarkDynamic();this.owner=owner.gameObject;
+            this.owner.AddComponent<MeshFilter>().sharedMesh=cloth;this.owner.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        }
+        public void Show(Minnow.Heron.HeronNets.Cloth now)
+        {
+            owner.SetActive(now.Points.Count>0);
+            if(now.Points.Count==0)return;
+            points.Clear();foreach(var p in now.Points)points.Add(p.U());
+            bool same=shown.Count==now.Ends.Count;
+            for(int i=0;same && i<shown.Count;i++)same=shown[i]==now.Ends[i];
+            if(!same)
+            {
+                const int round=Minnow.Heron.HeronNets.Sides;
+                shown.Clear();shown.AddRange(now.Ends);faces.Clear();
+                int first=0;                  // First corner of this tube.
+                foreach(int rings in now.Ends)
+                {
+                    for(int n=0;n<rings-1;n++)for(int k=0;k<round;k++)
+                    {
+                        int a=first+n*round+k,b=first+n*round+(k+1)%round; // Two neighbours in one ring. The same two in the next ring are round farther on.
+                        faces.Add(a);faces.Add(b);faces.Add(a+round);
+                        faces.Add(b);faces.Add(b+round);faces.Add(a+round);
+                    }
+                    first+=rings*round;
+                }
+                cloth.Clear();
+            }
+            cloth.SetVertices(points);
+            if(!same)cloth.SetTriangles(faces,0,false);
+            cloth.RecalculateNormals();cloth.RecalculateBounds();
+        }
+        public void Dispose()=>Object.Destroy(cloth);
+    }
 }

@@ -12,7 +12,7 @@ The 34 m Northbound sails in the main game. She sets and lifts crab pots, keeps 
 
 In a company she costs $5,200 after four cleared contracts. The quickest way is **Host test company**: tick **Northbound** in the [test menu](Test-Menu.md) at the pier, then depart. At sea the same menu can ripen every pot in the water, so nobody has to wait four minutes.
 
-A company that owns both the Blue Heron and the Northbound picks one for each trip at the shop desk. The pick is not saved: after a reload the Northbound sails. Tin Minnow's net and line kit fit neither.
+A company that owns both the Blue Heron and the Northbound picks one for each trip at the shop desk. Until the captain picks, the game takes the one that catches the fish of the signed contract (`Contracts.ForHeron`), and it forgets the pick when that contract is done. The pick is not saved, so after a reload the game chooses again. Tin Minnow's net and line kit fit neither.
 
 In port she lies at the quay with her stern at the gangway. The crew boards through the gap in her stern rail. [Harbor on foot](Harbor-1.7.md) explains walking there.
 
@@ -129,7 +129,8 @@ The names a change is most likely to need:
 | Name | Meaning |
 | --- | --- |
 | `practiceBoat` | The bigger boat hosted or joined for practice. Tin Minnow in every other game |
-| `BoatFor(company, choice)` | The boat that sails next. `choice` is the captain's pick at the desk |
+| `BoatFor(company, choice)` | The boat that sails next. `choice` is the captain's pick at the desk, or else the game's, see `NextRail` |
+| `Contracts.ForHeron(c)` | Whether the Blue Heron goes out for contract `c` while the captain of both big boats has not picked. False is the Northbound |
 | `NorthboundHull.Rollers` | The bottom of the open chute, 1.79 m below the main deck, in its middle |
 | `NorthboundHull.Receiver` | The floor beside it, where somebody who came down the chute ends up |
 | `NorthboundHull.Chute(p)` | Whether feet at `p` are in the chute, or at most 1.7 m above the deck over it. A jump goes 1.3 m up, and higher on a wave |
@@ -142,7 +143,7 @@ The names a change is most likely to need:
 | `NorthboundView.Chart`, `ShipView.BridgeChart` | The chart screen on her bridge. The model's own picture on it is a fixed drawing, so the game always covers it |
 | `ShowBridgeChart`, `bridgePicture` | Puts the crew's live chart on that screen while you stand on the bridge at sea, and a dark screen otherwise. `show` says which, `picture` is what goes on |
 | `NorthboundView.follow` | .08 s, the time over which a guest's pot moves from one packet to the next |
-| `NorthboundPracticeProtocol` = 673 | Network version of her practice |
+| `NorthboundPracticeProtocol` = 685 | Network version of her practice |
 
 On screen the pot and the moving table are the ones from the [pot practice](Crab-Pots-2.0.md). The pot is Astra's CrabPot model, or a plain frame if the scene was generated before it. The table, its bed, the rams, hauling block, buoys, crab baskets and signal lamps are detailed models from `Tools/Quay`, and the pot practice keeps plain shapes. The guide's lamp stands on a post beside the table. A player who carries a basket sees their gloves on its sides, through `FishView.HoldLoad` like the Blue Heron's crates. The model's own still pot, line, table and six figures are hidden. The pot passes about 30 cm through the hauler block beside the table, because the practice was measured without that block.
 

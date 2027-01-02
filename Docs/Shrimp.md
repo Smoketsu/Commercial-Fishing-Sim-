@@ -84,11 +84,11 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 154 | HeronShip.cs | Version of the deck packet |
+| `layout` = 155 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
-| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 666 to 677. Everybody needs the same build |
+| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 678 to 689. Everybody needs the same build |
 
 What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpView.cs), called from `TrawlView`:
 

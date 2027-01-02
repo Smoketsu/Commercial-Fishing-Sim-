@@ -53,7 +53,7 @@ namespace Minnow
         {
             RemoveNet();RemoveLine();RemoveSquid();RemoveTuna();RemoveGill();RemoveHeron();RemoveIce();
             practiceBoat=boat;
-            FitBoat(BoatFor(company?.Book,railChoice));
+            FitBoat(BoatFor(company?.Book,company==null?RailKit.None:NextRail));
             sim.Reset(); // Clears a port test weight left by an earlier session, which would block the kit.
             net.NetworkConfig.ProtocolVersion=rig switch{
                 RailKit.Net=>catching?NetFishingProtocol:NetPracticeProtocol,RailKit.Longline=>LinePracticeProtocol,RailKit.Squid=>SquidPracticeProtocol,RailKit.Tuna=>TunaPracticeProtocol,RailKit.Gill=>GillPracticeProtocol,

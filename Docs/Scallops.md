@@ -122,7 +122,7 @@ The rest:
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `Job.FitDredge` | HeronWatch.cs | Fits the dredge. At the end of the list, because the number goes over the network |
-| `layout` = 154 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together |
+| `layout` = 155 | HeronShip.cs | Version of the deck packet: 150 brought 3 bytes more for the dredge and the shucking table, 153 two more for `Beds`. 151 was for net mending and 152 for the ring net. 154 is all of them together, and 155 sends the turn of a fish on deck in one byte |
 | `Worth(s)` | HeronShip.cs | Whether the sounder points to school `s`. A scallop bed needs `Thin` scallops, any other school one fish |
 | `Some(t)` | HeronShip.cs | Words for what is in the net |
 | `Pile(t)` | HeronShip.cs | The panel's line on what lies loose on deck, each kind by its own name. `t`: the trawl gear, which holds the pile. Null for a clear deck |
@@ -158,7 +158,7 @@ What the screen shows, in [ScallopView.cs](../Assets/Minnow/Runtime/Heron/Scallo
 | `kept`, `full` | 36 | The scallops drawn between its rings: as many as are really in it, up to 36. `full` is how high the catch stands, .35 to 1 |
 | `Skin(u, v)` | | The top of the bag, to lay those scallops on. `u`: −1 to 1 across. `v`: 0 at the mouth to 1 at the tail |
 | `Shake(t)`, `shook`, `jolt`, `steady` | .4 m, .1 m, 2.5 /s | How far the float on the wire is thrown: when something last went in, how far that throws it for scallops and for rock, and how fast it comes to rest. It hums .06 m wide on a boulder. Trial |
-| `telltale`, `knee`, `along` | 3.1 m | In TrawlView.cs: the float, .36 m across, where it is now, and how much wire is between it and the starboard post. The wire leaves from the post (`hoists[1]`), because the frame between the after windows hides the middle of the stern from the wheel |
+| `telltale`, `knee`, `along` | 3.1 m | In TrawlView.cs: the float, .36 m across, where it is now, and how much wire is between it and the crane's block (`HeronNets.Crane`). The crane holds that out to starboard while it tows, because the frame between the after windows hides the middle of the stern from the wheel |
 | `hadKeep`, `hadRock` | | Most scallops and rubble so far on this tow, so that each shakes the wire once. `hadKeep` is −1 before the first tow is seen, so whoever joins during one sees no false catch |
 | `Aloft(left, sway)` | 2.4 m, 1 m | Where the dredge hangs on its way aboard: its highest point, and where the winch lets go. `left`: seconds to the end of the haul |
 | `lay`, `landed`, `high`, `drop` | | It lay on deck in the last frame, when it was let go, from what height, and the height of the fall that `NetBall.Drop` describes, which is made larger and slower for the dredge |

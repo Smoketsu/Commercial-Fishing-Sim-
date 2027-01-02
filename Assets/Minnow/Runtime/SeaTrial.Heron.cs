@@ -49,7 +49,7 @@ namespace Minnow
         bool Lacks(Company b)=>!HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Northbound);
         // The company can choose between the two bigger boats.
         bool TwoBoats(Company b)=>HasNorthbound && b?.Trade!=null && b.Trade.Owns(Installation.Heron) && b.Trade.Owns(Installation.Northbound);
-        // The boat that sails next. choice: the captain's pick, see railChoice.
+        // The boat that sails next. choice: the captain's pick or the game's, see NextRail.
         Boat BoatFor(Company b,RailKit choice)=>practiceBoat!=Boat.TinMinnow?practiceBoat:b?.Trade==null?Boat.TinMinnow:
             HasNorthbound && b.Trade.Owns(Installation.Northbound) && !(TwoBoats(b) && choice==RailKit.Drum)?Boat.Northbound:
             b.Trade.Owns(Installation.Heron)?Boat.BlueHeron:Boat.TinMinnow;

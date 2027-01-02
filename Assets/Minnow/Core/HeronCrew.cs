@@ -56,7 +56,7 @@ namespace Minnow
                 if(w.Trawl.Loose.Exists(f=>f.Fall==0)) // The net has dropped its fish. Each one goes into the hatch by hand.
                 {
                     alt=true;at=self.Pos;
-                    return w.Trawl.Nearest(self.Pos+V.UnitZ*HeronHull.Mid)>=0 || TrawlCrew.Closest(w.Trawl,self,null,out at)?Chore.Toss:Chore.None;
+                    return w.Trawl.Nearest(self.Pos+V.UnitZ*HeronHull.Mid,.05f)>=0 || TrawlCrew.Closest(w.Trawl,self,null,out at)?Chore.Toss:Chore.None;
                 }
                 if(w.Cut>0){at=Spot(-1.3f,8.17f);return Chore.Pack;}
                 if(w.Sorted>0){at=Spot(-1.3f,6.67f);return Chore.Cut;}

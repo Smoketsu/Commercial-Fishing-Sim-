@@ -428,6 +428,19 @@ namespace Minnow
             Check(Kit(MarketFish.Cod)==RailKit.Longline && Kit(MarketFish.Halibut)==RailKit.Longline && Kit(MarketFish.Herring)==RailKit.Net &&
                 firm.Book.Trade.KitFor(MarketFish.Mackerel,RailKit.Longline)==RailKit.Longline,"kit for the fish");
         }
+        // A company with both big boats gets the one that catches the contract's fish until the captain picks, also after a reload.
+        static void BoatForFish()
+        {
+            var both=new[]{Installation.Heron,Installation.Northbound}; // What the company owns.
+            foreach(var r in Region.All)foreach(var fish in r.Fish)
+            {
+                var job=new Contract(r.Id,fish,3,100,TripWeather.Fair,ThreatKind.None);
+                var plan=CatchPlan.All.FirstOrDefault(p=>p.Fish==fish && p.Ready(both.Contains)); // How she fishes it, or null where neither boat can.
+                if(plan!=null)Check(Contracts.ForHeron(job)==plan.Heron,fish+" in "+r.Name);
+            }
+            Contract Loose(RegionId place)=>new Contract(place,MarketFish.Herring,3,100,TripWeather.Fair,ThreatKind.None,false); // A job where every sale counts.
+            Check(!Contracts.ForHeron(Loose(RegionId.GullInlet)) && Contracts.ForHeron(Loose(RegionId.IceStrait)),"the Northbound only where she finds crab");
+        }
         static void RegionSwitch()
         {
             V deep=BellWater.P(1300,1000),beach=BellWater.P(150,800); // Open water, and dry land, at Bell Bank.

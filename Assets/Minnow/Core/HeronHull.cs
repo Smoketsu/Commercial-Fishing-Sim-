@@ -53,6 +53,9 @@ namespace Minnow
         public static readonly Block CodEnd=Slab("Cod end",.6f,2.3f,.5f,2.4f,0,.9f);
         // The host sets this from its trawl and guests from each deck packet, so both walk round the same bag.
         public static bool Bagged;
+        // The same bag while it hangs over the deck on its ropes. The dredge lies, every other net hangs. Hanging says which of the two Bagged means.
+        public static readonly Block Hung=Slab("Hanging cod end",.95f,1.95f,1.5f,2.4f,0,2.9f);
+        public static bool Hanging;
         // name, then left, right, aft and forward edges in model metres, then bottom and top.
         static Block Slab(string name,float l,float r,float a,float b,float low,float high)=>
             new Block(name,(l+r)/2,(low+high)/2,(a+b)/2-Mid,r-l,high-low,b-a);
@@ -94,7 +97,7 @@ namespace Minnow
         public static bool Stops(V p)
         {
             if(InHold(p))return p.Y>headroom || !HeronDeck.Clear(p.X,p.Z+Mid,true);
-            if(Bagged && CodEnd.Contains(p,Deck.Radius,1.78f))return true;
+            if(Bagged && (Hanging?Hung:CodEnd).Contains(p,Deck.Radius,1.78f))return true;
             float side=MathF.Abs(p.X)-Width/2; // Metres outside the bulwark's inner face.
             if(p.Y<Bulwark || p.Z>1.5f && p.Z<5.66f && p.Y<3.3f) // Beside the wheelhouse too: a jumper who came down there could not move again.
                 return side<.4f && p.Z>-9.33f && p.Z<Beam(9.3f,p) && !HeronDeck.Clear(p.X,p.Z+Mid,false);

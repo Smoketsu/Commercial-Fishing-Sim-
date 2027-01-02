@@ -140,7 +140,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 | `NewFish` | 4 s | How long a fresh catch stays marked |
 | `OnCod`, `OnPollock` | 30, 60 m | Distance from the middle of a ground at which the tip says to set the net |
 | `gill`, `gillSeen`, `gillView` | | The host's rules, the last message, and the picture |
-| `gillPractice`, `GillPracticeProtocol` = 677 | | The practice and its network version |
+| `gillPractice`, `GillPracticeProtocol` = 689 | | The practice and its network version |
 | `gillChanged`, `sentGill` | | Something has to be sent at once, and the last stage sent |
 | `fresh`, `freshUntil` | | The number after the +, and until when it shows |
 | `heard...` | | What this screen has already made a sound for |
@@ -151,7 +151,7 @@ The rods fill the time while the net lies. For pollock they are needed.
 
 `Core/WellPile.cs`: `new WellPile(true)` is the pen. `Wide` 0.33 and `Long` 0.53 m are its inside half sizes, and `Half(kind)` is half the thickness of each fish.
 
-Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 666, commercial 667 and test companies 670, because offers and shop changed.
+Elsewhere: `Installation.Gillnet` and `RailKit.Gill` are new at the end of their lists. `Commercial.Kits` lists the owned kits for the left rail in the order they were bought, and the desk offers all of them. `Protocol` is 678, commercial 679 and test companies 682, because offers and shop changed.
 
 ## Known limits
 

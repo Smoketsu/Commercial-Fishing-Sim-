@@ -198,7 +198,7 @@ namespace Minnow
         const float Cell=.1f;                     // Spacing of the grid, metres.
         readonly Watch w;                         // The boat.
         readonly Dictionary<(int x,int z,int y),float> floor=new Dictionary<(int,int,int),float>(); // Height of the deck at a grid point, NaN where nobody can stand.
-        (Boat,RailKit,int,bool) deck;             // What the grid was learnt for: boat, rail gear, ballast side, and a full net on the Heron's deck.
+        (Boat,RailKit,int,int) deck;             // What the grid was learnt for: boat, rail gear, ballast side, and a full net on the Heron's deck.
         List<V> route=new List<V>();              // Points still ahead, deck metres.
         V goal=new V(99);                         // Where the route leads.
         int rest;                                 // Ticks until it looks for a way again after finding none.
@@ -217,7 +217,7 @@ namespace Minnow
         // near: how close to it will do, metres.
         internal V? Step(ref Command cmd,Sailor self,V at,float near)
         {
-            var now=(Deck.Boat,w.Fitted,w.Cargo,Deck.Boat==Boat.BlueHeron && HeronHull.Bagged);
+            var now=(Deck.Boat,w.Fitted,w.Cargo,Deck.Boat==Boat.BlueHeron && HeronHull.Bagged?HeronHull.Hanging?2:1:0);
             if(now!=deck){deck=now;floor.Clear();goal=new V(99);}
             if(rest>0)rest--;
             if(shun>0)shun--;
