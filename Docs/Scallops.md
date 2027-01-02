@@ -1,6 +1,6 @@
 # Scallop dredging on the Blue Heron
 
-A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Bank and in Gull Inlet. A steel dredge is dragged over rocky ground. One pull over a marked bed brings up about 25 scallops and some rock, and one along a whole row of beds about 45. The crew clears the deck, opens every shell by hand and ices only the meat.
+A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Bank and in Gull Inlet. A steel dredge is dragged over rocky ground. One pull over a marked bed brings up about 25 scallops and some rock, and one along a whole row of beds about 75. The crew clears the deck, opens every shell by hand and ices only the meat.
 
 ![The dredge on the stern deck, its catch behind it, and the port in the bulwark where rock goes out](Scallops/Deck.jpg)
 
@@ -23,7 +23,7 @@ A fourth gear on the [Blue Heron](BlueHeron-Working-Boat.md)'s winch, at Bell Ba
 | Shuck: slide the knife slowly across, flick the shell open, then slide slowly to scoop the meat out | Sorting table | Hold the left mouse button on a shell and turn the look |
 | Bag the meat, ice and stow | Benches, chute and hold | E |
 
-- **Line up the row.** Every ground has three beds in a row, 45 m apart. One slow pull along all three brings about 45 scallops, which is 12 boxes. Across one bed it is about 25.
+- **Line up the row.** Every ground has three beds in a row, 45 m apart. One slow pull along all three brings about 75 scallops, which is 19 boxes or more, because each bed fills boxes of its own. Across one bed it is about 25.
 - **A bed that is fished out loses its flags**, its label and its mark on the chart. They come back the next day, or at once when the weak link breaks and the catch falls back.
 - **Slow is always right.** Faster than about 3.9 knots in 20 m of water, or 2.9 in 30 m, the dredge lifts off the bottom and catches nothing.
 - **A boulder** stops the dredge, and the tight wire holds the boat back. Put the engine in neutral for a second and it rolls off. Pull on for four seconds and the weak link breaks: what was in the dredge is lost, and it has to be hauled and shot again. Each bed has three boulders on or beside it, in the same places every day, so a crew can learn them.
@@ -44,7 +44,7 @@ NOAA Fisheries describes the dredge as a [mouth frame with a collection bag, tow
 | Measured | Result |
 | --- | --- |
 | One slow tow over each of the 24 beds | 24 to 27 scallops, 5 rocks |
-| One slow tow along a row of three beds | 45 scallops, 12 rocks, 12 boxes |
+| One slow tow along a row of three beds | 76 scallops, 12 rocks, 21 boxes |
 | Two people, two beds, one landing | 12 boxes with 48 scallops in 6.8 minutes, walking not counted |
 | Part of that: clearing the deck by hand, and shucking | 40 and 112 seconds, by a script that never slips |
 | 12 boxes | $1,800 for scallops of the usual size, against a most-asked quota of $1,050 in Gull Inlet and $525 at Bell Bank |
@@ -71,7 +71,7 @@ The beds and the rubble, in [Scallops.cs](../Assets/Minnow/Core/Scallops.cs):
 | `Bell(name, east, north, turn, row)`, `Join` | | A ground at Bell Bank, in the measures of `BellWater.P`, and all grounds of a region in one list |
 | `RubbleLook` | Rock, Shell, Crab, Boot, Pants, Can | What a piece of rubble is |
 | `Rubble.Kind` | 100 | Its number on deck. Never in a school or in the books |
-| `Rubble.Step`, `Most` | 8, 12 | Metres of bottom that bring up one piece, and most pieces in one haul. With the 45 scallops of a whole row that is 57 pieces, so a second pull still fits beside them in the 96 of `Heap` if the crew has thrown out the rock. Trial |
+| `Rubble.Step`, `Most` | 8, 12 | Metres of bottom that bring up one piece, and most pieces in one haul. With the 76 scallops of a whole row that is 88 pieces, just within the 96 of `Heap`. So the crew clears the deck before the next pull. Trial |
 | `Piece(key)`, `Look(mark)`, `Name(mark)` | | Makes a piece from any number, tells what it is, and what a prompt calls it. The look travels in the place where a fish has its freshness |
 | `n`, `dice` | 0 to 59 | In `Piece`: the scrambled number, and the roll. One piece in sixty was lost by somebody, 33 are rock, 17 shell and 9 crab |
 
