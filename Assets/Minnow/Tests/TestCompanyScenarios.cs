@@ -33,7 +33,7 @@ namespace Minnow
             {
                 int gap=Payday.TestCashLimit-rich.Book.Cash,room=Payday.TestStartLimit-rich.Book.Start; // Dollars to the cash limit and to the start limit.
                 Check(rich.TestMoney(gap,0)==(gap<=room) && !rich.Frozen,"top up "+day);refused|=gap>room;
-                Check(rich.Depart(1,rich.Book.Revision),"rich day");ReturnToBuyer(rich);
+                Check(rich.Depart(1,rich.Book.Revision),"rich day");AnyFish(rich);ReturnToBuyer(rich);
                 Check(rich.Bell(1,rich.Book.Generation,rich.Book.Lines,Dock(),RodLoad(6)) &&
                     !rich.Pay(1,rich.Book.Revision,new[]{Payday.MaxWage+1,0,0,0,0,0}) &&
                     rich.Pay(1,rich.Book.Revision,Enumerable.Repeat(Payday.MaxWage,6).ToArray()),"most wages");

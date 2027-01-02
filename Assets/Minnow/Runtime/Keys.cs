@@ -26,6 +26,10 @@ namespace Minnow
         static readonly HashSet<Key> muted=new HashSet<Key>();   // Hidden from the game until they are released.
         static string asked;                                     // The game key that Ask was called for, or null.
         static int shownAt=-10;                                  // Last frame the key page was drawn.
+        static Key lent;                                         // The key that E stands in for while the prompt says so.
+        static int lentAt=-10;                                   // Last frame such a prompt was drawn.
+        static Key standIn;                                      // The key that the E held now is pressing instead. None: E is itself.
+        static bool used;                                        // E was down at the last event.
         /// <summary>The game key that is waiting for a new key, or null. It stops waiting when the key page is no longer shown.</summary>
         public static string Waiting=>asked!=null && Time.frameCount-shownAt<3?asked:null;
         /// <summary>A key is being chosen, or the last press is still held. Menus must not act on that press as well.</summary>
@@ -42,7 +46,7 @@ namespace Minnow
         public static void On()
         {
             if(on)return;
-            on=true;asked=null;Note="";down.Clear();muted.Clear();
+            on=true;asked=null;Note="";down.Clear();muted.Clear();lentAt=-10;standIn=Key.None;used=false;
             map=KeyMap.Load(PlayerPrefs.GetString(Pref,""),Known);
             Apply();
             if(Keyboard.current!=null)foreach(var key in Keyboard.current.allKeys)if(key!=null && key.isPressed)down.Add(key.keyCode);
@@ -58,7 +62,7 @@ namespace Minnow
         static void Released(InputDevice device,InputDeviceChange change)
         {
             if(device is Keyboard && change is InputDeviceChange.SoftReset or InputDeviceChange.HardReset or InputDeviceChange.Removed or InputDeviceChange.Disconnected)
-                {down.Clear();muted.Clear();}
+                {down.Clear();muted.Clear();standIn=Key.None;used=false;}
         }
         static void Apply()
         {
@@ -79,7 +83,21 @@ namespace Minnow
             for(int i=0;i<from.Length;i++)state[i]=now.Contains(from[i]) && !muted.Contains(from[i]);
             foreach(var key in muted)board[key].WriteValueIntoEvent(0f,sent);
             for(int i=0;i<to.Length;i++)board[to[i]].WriteValueIntoEvent(state[i]?1f:0f,sent);
+            StandIn(board,sent);
             (down,now)=(now,down);
+        }
+        /// <summary>The prompt on screen offers one of the game's keys on E. Call it in every frame that draws the prompt.</summary>
+        public static void Lend(string game){lent=Enum.Parse<Key>(game);lentAt=Time.frameCount;}
+        // Turns E into the key it stands in for. What a press means is settled when it goes down and stays so until it is released,
+        // because the prompt often changes under a held key.
+        static void StandIn(Keyboard board,InputEventPtr sent)
+        {
+            bool use=board.eKey.ReadValueFromEvent(sent,out float value) && value>.5f; // E is down, after the player's own keys are in.
+            if(!use)standIn=Key.None;
+            else if(!used)standIn=Time.frameCount-lentAt<3?lent:Key.None;
+            used=use;
+            if(standIn==Key.None)return;
+            board.eKey.WriteValueIntoEvent(0f,sent);board[standIn].WriteValueIntoEvent(1f,sent);
         }
         // key: pressed just now, so it is the new one. Escape keeps the old one. The game never sees the press itself.
         static void Choose(KeyControl key)

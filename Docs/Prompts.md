@@ -19,7 +19,8 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | kn | Knots |
 | Wheel | Helm |
 
-5. **Never say it twice.** Each place has one job:
+5. **E first.** See [one key first](#one-key-first).
+6. **Never say it twice.** Each place has one job:
 
 | Place | What it is for |
 | --- | --- |
@@ -28,6 +29,34 @@ How every prompt and readout looks at sea and on the quay, and how to write a ne
 | Top left | The clock, the way home when it is time to go, and the net |
 | Top right | The next step of your job. In a [tutorial](Tutorials.md), its step |
 | While Tab is held | Money, weights and counts |
+
+## One key first
+
+E does almost everything. Nate asked for this after the playtest of 1 January 2027: E for every action, unless two prompts overlap.
+
+- If a prompt offers an action on R, F, B, T, P or N and nothing on E, the screen shows **E** and E does it. `PromptLine.OnUse` decides this from the words of the prompt, so a new prompt gets it by itself. Write it with the action's own key.
+- If the prompt already has something on E, both keep their keys: `E  Water ski     B  Trail a lure`.
+- The old key still works everywhere, also where the screen shows E. The one change is the open ice chest: E puts the fish in, ices, seals and lifts the box, and R closes the lid.
+- G puts down, X cuts or stops, M ties up and H sells. These never move to E, so that nobody does them by accident.
+- At the wheel E always leaves it, so nothing moves there. Hold a course with P.
+- What a press of E means is settled when it goes down and stays so until it is released.
+- With a crewmate right in front of you E grabs them, so a rod or a loose fish stays on R for that moment.
+
+On the Blue Heron R used to do E's job at every station, so it also climbed the ladders. Now it only throws fish and rocks off the deck, changes the gear on the winch, works the spray and the rack gates. R climbs in one case: a loose crate lies at the foot of the ladder and has E. The prompt then says so.
+
+| Variable | Where | Meaning |
+| --- | --- | --- |
+| `text`, `key` in `OnUse` | PromptLine.cs | The prompt as written, and the key that E stands in for, or null |
+| `lone` | PromptLine.cs | Finds the first action on a key that may move |
+| `lent` | Keys.cs | The key that E stands in for while the prompt says so |
+| `lentAt` | Keys.cs | Last frame such a prompt was drawn. After three frames E is itself again |
+| `standIn` | Keys.cs | The key that the E held now is pressing instead. `None` when E is itself |
+| `used` | Keys.cs | E was down at the last keyboard event |
+| `lent`, `shown` | SeaTrial.DeckHud.cs | The same key for this frame, and the prompt as drawn |
+| `clear` in `WorkHud` | SeaTrial.Outfit.cs | The key that clears the intake now, E or B |
+| `BoxWork`, `LidKey` | SeaTrial.Fishing.cs | Whether E works on the box at the open chest, and the words for closing its lid |
+| `work`, `use`, `drop` in `FishInput` | SeaTrial.Fishing.cs | E on the box in the tub, R or E standing in for it, and G |
+| `alternate` in `Context` | HeronWatch.cs, HeronTrawl.cs, PoleRig.cs | R instead of E on the Blue Heron |
 
 ## Danger lines
 
@@ -139,6 +168,6 @@ A prompt is plain text, and the screen draws its keys as pictures. `PromptLine` 
 
 ## Tests
 
-`PromptPictures` checks the splitting and the pictures, `PanelIcons` the icons, and `DangerWords` the danger lines and the way home: `dotnet run -c Release --project Tools/Checks -- only P`, or `only DangerWords`.
+`PromptPictures` checks the splitting, which action moves to E and the pictures, `PanelIcons` the icons, and `DangerWords` the danger lines and the way home: `dotnet run -c Release --project Tools/Checks -- only P`, or `only DangerWords`.
 
 Still to check in the game: how the words read over bright fog, foam and snow, and the time the nine draws for each text take on a slow computer.

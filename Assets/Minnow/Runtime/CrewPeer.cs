@@ -12,6 +12,8 @@ namespace Minnow
         public Instruments Panel;
         public float Gain, Throttle, Rudder, OceanTime, Support;
         public byte Lamp,Pranks,Hatch,Ice,Sea,Weather;
+        public const byte LampLit=1,HornOn=2; // Bits of Lamp, which has room to spare, so the snapshot keeps its size.
+        public bool Horn=>(Lamp&HornOn)!=0; // The captain sounds the horn.
         public AnchorState Anchored; // Fills a spare byte, so the snapshot keeps its size.
         public byte BookGeneration;  // Lowest 8 bits of the number of the company's trip. Fills the last spare byte before Risk.
         public Danger Risk;
@@ -260,7 +262,7 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.HandleShip(Key,epoch,click,job,alt);
         }
-        // data: a ShipPacket, about 450 bytes, or 850 with a full trawl bag loose on deck. Every packet is complete, so a lost one needs no repair.
+        // data: a ShipPacket, about 450 bytes, and more with fish loose on deck. One over ShipPacket.Datagram bytes always comes this way. Every packet is complete, so a lost one needs no repair.
         [Rpc(SendTo.NotServer,RequireOwnership=true)]
         public void ShipChangeRpc(byte[] data,RpcParams info=default)
         {

@@ -84,11 +84,11 @@ The rest:
 | `Job.FitShrimp` | HeronWatch.cs | Fits the shrimp net. At the end of the list, because the number goes over the network |
 | `FishLot.Crabs`, `Strays` | HeronShip.cs | Crabs and small fish still in a box |
 | `shrimpRange` = 5000 | HeronShip.cs | The nearest ground is always shown, metres. Other schools show at 150 |
-| `layout` = 150 | HeronShip.cs | Version of the deck packet |
+| `layout` = 154 | HeronShip.cs | Version of the deck packet |
 | `Population.WithShrimp` | Grounds.cs | Stocks the grounds, on trips of the Blue Heron only |
 | `Hand.Engaged` | HeronWatch.cs | The player is busy with a crewmate, a patch, the tote or the life ring, so their hand stays off the table |
 | `CatchPlan` row | Contracts.cs | Shrimp contracts, in Gull Inlet and for the Blue Heron only. $1,200 a day is an estimate |
-| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 642 to 653. Everybody needs the same build |
+| `Protocol` and the practice numbers | SeaTrial.cs, SeaTrial.Ice.cs | 654 to 665. Everybody needs the same build |
 
 What the screen shows, in [ShrimpView.cs](../Assets/Minnow/Runtime/Heron/ShrimpView.cs), called from `TrawlView`:
 
@@ -124,6 +124,6 @@ dotnet run -c Release --project Tools/Checks -- only Shrimp
 - `MainMenuSmoke.LeftButtonGrabsAtTheShrimpTable`, in Unity's Play Mode with the Game view in focus: a real press of the left mouse button takes a fish off the table.
 - `CareerWhole` also works a shrimp contract.
 
-In `ShrimpTrip` a script that never misses throws out 40 crabs and fish from 12 boxes in about 25 seconds. A person will take several times as long.
+In `ShrimpTrip` a script that never misses throws out 84 crabs and fish from 22 boxes. A person will take several times as long.
 
 In Unity, still to look at: the net sinking, the table from a standing player's eyes, whether the ring sits under the crosshair, and whether a flick with a normal mouse feels right.

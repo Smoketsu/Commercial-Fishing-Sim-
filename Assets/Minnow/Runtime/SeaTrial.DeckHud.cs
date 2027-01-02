@@ -74,6 +74,7 @@ namespace Minnow
                 if(station==Fixture.Chart && free && !rescue)hint=TableAction(self);
                 else hint=CrewPrompt(self,hint);
                 if(self.Mode!=Mode.Ghost)hint=FishingPrompt(self,w,h,hint);
+                if(target.Id!=0 && !rescue && hint!=null && hint.StartsWith("R  "))hint+="     "+GrabWords(target); // E is taken by the crewmate in front of them, so the rod or fish stays on R.
                 var risk=latest.Risk;var water=risk.Water;
                 bool service=DeckDisplay.OfferService(self,free,rescue,risk,latest.Hatch!=0);
                 string repair=RepairHint(self,out float progress);  // What to do at the intake or the plate, or null.
@@ -90,7 +91,9 @@ namespace Minnow
                     else if(service)
                     {
                         hint=Powered?"Pump switch is on the right":water.Pump==0?"P  Start pump":"P  Stop pump";
-                        hint+=self.Patch==0 && latest.Panel.Bare(water)?"     T  Take patch":Deck.Big?"":"     E  Close hatch";
+                        // The first of two actions goes on E, so a second press takes a patch and doesn't stop the pump again.
+                        if(self.Patch==0 && latest.Panel.Bare(water))hint=water.Pump==0 || Powered?hint+"     T  Take patch":"T  Take patch     "+hint;
+                        else if(!Deck.Big)hint+="     E  Close hatch";
                     }
                     else if(pilot && net.IsServer && sim.Path!=null)hint="P  Take the wheel";
                     else if(pilot && steer=="" && Watch.HelmPrompt(latest.Anchored,latest.Throttle,Fishery.Flat(latest.Hull.Velocity).Length()) is var way && way!="")hint=way;
@@ -122,7 +125,10 @@ namespace Minnow
                     int mine=fish.Owned(Me);        // Rod whose fish this player may hold, -1 for none.
                     // A held fish lies where the keys usually are, so they go under the hands. Drawn back for a throw, it is lower and leaves that place free.
                     bool under=mine>=0 && fish.At(mine).Phase==RodPhase.Held && windRail!=mine;
-                    bool drawn=under?ActionHint(hint,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(hint,progress,AtTable?.84f:.66f);
+                    string lent=null;               // The key that E stands in for. At the wheel E always leaves it.
+                    string shown=pilot?hint:PromptLine.OnUse(hint,out lent);
+                    bool drawn=under?ActionHint(shown,progress,1-eyes.WorldToViewportPoint(eyes.transform.TransformPoint(new Vector3(0,-.3f,.55f))).y):ActionHint(shown,progress,AtTable?.84f:.66f);
+                    if(drawn && lent!=null)Keys.Lend(lent);
                     if(drawn && pilot && wheelSince<0 && hint==Watch.Steering) // Only a lesson that was really shown counts.
                     {
                         wheelSince=Time.unscaledTime;PlayerPrefs.SetInt(WheelPref,PlayerPrefs.GetInt(WheelPref,0)+1);
@@ -132,7 +138,7 @@ namespace Minnow
                         promptFrame=Time.frameCount;
 #endif
                     if(!rescue && !sealing && free && dock==null)
-                    {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h);}
+                    {if(Powered && nearStation>=0)BoardHud(w,h);else WorkHud(self,w,h,lent=="B"?"E":"B");}
                 }
                 if(!wheel && !chartOpen && !summary)TutorialHud(w);
                 if(NetAboard){NetHud(self,w,rescue,summary);HaulHud(w,summary);}
@@ -158,8 +164,8 @@ namespace Minnow
                 if(!wheel)CrewNames();
             }
         }
-        int pickFish=-1;                    // Rod whose fish on deck R would pick up now, -1 for none. FishingPrompt sets it.
-        // Size and freshness over the fish this player looks at, or else the one R would pick up, or else those in their hands.
+        int pickFish=-1;                    // Rod whose fish on deck E would pick up now, -1 for none. FishingPrompt sets it.
+        // Size and freshness over the fish this player looks at, or else the one E would pick up, or else those in their hands.
         void FishTip()
         {
             int n=pickFish;pickFish=-1;
@@ -223,6 +229,7 @@ namespace Minnow
             {
                 void Row(string text,Color tint,DeckIcon icon=DeckIcon.None){Tile(16,y,310,35,text,tint,icon,17);y+=40;}
                 Row($"Banked ${board.Banked}    Owed ${board.Owed}",paper);
+                if(board.Contract.Strict)Row($"Target: only {MenuWords.Fish(board.Contract.Fish).ToLowerInvariant()} counts",paper);
                 Row($"Stored fish ${Harbor.Secured(h)+board.CargoValue(false)}",honey,DeckIcon.Box);
                 Row($"Loose fish ${Harbor.Price(h.CurrentCents,false)+board.CargoValue(true)}, can be lost"+(latest.Fishing.Pending>0?$" · {latest.Fishing.Pending} pending":""),honey,DeckIcon.Fish);
                 Row($"If you get home late ${Harbor.Secured(h,true)+board.CargoValue(false,true)}",paper);

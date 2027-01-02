@@ -194,7 +194,7 @@ The host decides everything and sends the piece at each change, once a second, a
 | `Pieces`, `Swing`, `Grown` | Straight pieces in the rope (8), seconds from the water to the deck (0.7), and times its size that the flag is drawn from 70 m away (1.6) |
 | `near`, `from`, `under` | Where the piece is drawn, where its swing aboard began, and how far it is pulled under |
 | `flight`, `speed` | The hook as each screen flies it, and its speed |
-| `Protocol` | 642, commercial 643, test company 646, practices 644 to 653. Everybody needs the same build |
+| `Protocol` | 654, commercial 655, test company 658, practices 656 to 665. Everybody needs the same build |
 
 ## Tests
 

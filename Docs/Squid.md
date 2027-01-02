@@ -17,7 +17,7 @@ A night trip in Gull Inlet on Tin Minnow. One player works the lamps that gather
 | Look up sharply, then let the jigs sink. The squid grab on the fall | Jigger | Mouse |
 | Haul with one arm, then the other, at an even pace | Jigger | LMB and RMB in turn |
 | Duck or look away when the squid reach the surface. They squirt ink | Jigger | Ctrl |
-| Take twenty squid from a basket to the ice chest | Anyone | R, then E |
+| Take twenty squid from a basket to the ice chest | Anyone | E, or R where a line has E |
 
 - **The depth is a thing to say out loud.** Only the lamp hand sees how deep the squid are and on which side. A jigger sees only the length of their own line. Someone alone on the boat sees both.
 - **One lamp at a time.** Two switches within 4 seconds, or all of them at once, scare the school down for 10 seconds.
@@ -107,7 +107,7 @@ Screen and network:
 | `SquidGuide.Find`, `Step` | SquidGuide.cs | The words in the middle of the screen with what E, R, G and X do, and the tip at the top right |
 | `squid`, `squidSeen`, `SquidNow` | SeaTrial.Squid.cs | The host's gear, the last state received, and that state when it belongs to this trip |
 | `squidPractice`, `HostSquidTrial` | SeaTrial.Squid.cs | The practice without a company, and starting it |
-| `SquidPracticeProtocol` = 651 | SeaTrial.cs | Network version of the practice |
+| `SquidPracticeProtocol` = 663 | SeaTrial.cs | Network version of the practice |
 | `SquidOrderRpc`, `SquidChangeRpc`, `SquidMotionRpc` | CrewPeer.cs | An order to the host, a state that must arrive, and one that may be lost |
 | `AtLamps` | SeaTrial.Squid.cs | This player has the lamps, so W, S, A and D do not walk |
 | `SquidSmoke` | PlayTests | Hosts the practice in the real scene: night, lamps, a line, and the rods and daylight back afterwards. Not run yet |

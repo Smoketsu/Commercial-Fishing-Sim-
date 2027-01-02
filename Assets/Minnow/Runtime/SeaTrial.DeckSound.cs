@@ -11,12 +11,13 @@ namespace Minnow
         float Level(Bus bus)=>levels[0]*levels[(int)bus];
         public float EnvironmentGain=>Level(Bus.Environment)*mix.Outside;
         DeckMix mix;
-        AudioSource engine,exhaust,pump,breeze,quay,sideWater;
+        AudioSource engine,exhaust,pump,breeze,quay,sideWater,boatHorn;
         AudioLowPassFilter sideFilter;
         float sideIntensity;
         int lastSideClip=-1;
         bool dieselRunning;
         const float BigEngine=.72f;     // Engine speed and pitch aboard the Blue Heron and the Northbound, as a share of Tin Minnow's.
+        const float HornReach=700;      // Metres at which the boat's horn can no longer be heard.
         readonly AudioSource[] details=new AudioSource[6];
         readonly Bus[] routes=new Bus[6];
         readonly float[] intensity=new float[6];
@@ -57,6 +58,8 @@ namespace Minnow
             sideWater=Emitter("Plating wash",view.hull,V.Zero);
             sideFilter=sideWater.gameObject.AddComponent<AudioLowPassFilter>();
             pump=Bed("Bilge",Deck.Hatch,2,1);
+            boatHorn=Emitter("Boat horn",view.hull,V.Zero,HornReach);
+            boatHorn.clip=library["Horn"];boatHorn.loop=true;boatHorn.minDistance=14;boatHorn.volume=0;
             breeze=Bed("Air",V.Zero,3,0);
             quay=Emitter("Pier winch",transform,V.Zero,78);
             quay.transform.position=(Harbor.Berth+new V(-12,1,-4)).U();
@@ -105,7 +108,7 @@ namespace Minnow
             StopWinchAudio();
             engine.Stop();exhaust.Stop();dieselRunning=false;
             sideWater.Stop();lastSideClip=-1;
-            pump.Stop();breeze.Stop();quay.Stop();
+            pump.Stop();breeze.Stop();quay.Stop();boatHorn.Stop();boatHorn.volume=0;
             foreach(var a in details)a.Stop();
             foreach(var a in leaks)a.Stop();
             if(reelAudio)reelAudio.Stop();
@@ -159,6 +162,7 @@ namespace Minnow
                     else Spot("Patch",Danger.Seam(side),.75f,Bus.Gear,where+" seam sealed");
                 }
             }
+            if(n.Horn && !latest.Horn)Caption("Boat horn");
             if(n.Hatch!=latest.Hatch) Spot("Latch",Deck.Hatch,.47f);
             var chest=n.Hull.Local(Callouts.Point(Anchor.Ice,n.Hull,n.Fishing));
             var old=latest.Fishing.Hold;var h=n.Fishing.Hold;
@@ -235,6 +239,15 @@ namespace Minnow
             dieselRunning=true;
         }
 
+        // The boat's own horn, for as long as the captain holds the key. Every player hears it from the wheelhouse roof.
+        // power: loudness of the machinery now, 0 to 1. dt: seconds since the last frame.
+        void SoundHorn(float power,float dt)
+        {
+            boatHorn.transform.localPosition=new Vector3(0,Lookout.Top+.5f,Lookout.Edge.Z);
+            float wanted=display.Horn?power*(1-.35f*mix.Room):0; // Quieter inside the wheelhouse, which it stands on.
+            // The air takes a moment to build up and to die away. Without that, each end would click.
+            Mix(boatHorn,Mathf.MoveTowards(boatHorn.volume,wanted,dt*(wanted>boatHorn.volume?9:6)),Deck.Pick(2,1.5f,1)); // The smaller the boat, the higher her horn.
+        }
         void DeckSound(Sailor s,bool stalled)
         {
             float now=Time.unscaledTime;
@@ -268,6 +281,7 @@ namespace Minnow
             tone[1].cutoffFrequency=DeckDisplay.EaseCutoff(18000,690,mix.Room,mix.Under);
             Diesel(power*distance,load);
             Mix(pump,power*(display.Risk.Water.Pump!=0?.32f:0));
+            SoundHorn(power,dt);
             if(throttle<-.04f && lastGear>=0)
             {
                 if(now-lastShift>.65f)Spot("Shift",Deck.Hatch,.82f,Bus.Machinery,"Reverse engaged");
@@ -275,7 +289,7 @@ namespace Minnow
             }
             else if(throttle>-.01f)lastGear=0;
             float cross=ocean.settings?ocean.settings.crossWind*Mathf.Deg2Rad:0;
-            var wind=new V(Mathf.Cos(cross),0,Mathf.Sin(cross))*(2+weather*10)-Fishery.Flat(f.Velocity);
+            var wind=new V(Mathf.Cos(cross),0,Mathf.Sin(cross))*(2+Mathf.Max(weather,windy)*10)-Fishery.Flat(f.Velocity);
             relativeAir=Mathf.Clamp01(wind.Length()/17);
             breeze.panStereo=.32f*Vector3.Dot(eyes.transform.right,-wind.U().normalized);
             Mix(breeze,Level(Bus.Sea)*mix.Outside*mix.RadioGain*(.055f+.27f*relativeAir),.76f+.36f*relativeAir);

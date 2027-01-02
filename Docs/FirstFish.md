@@ -12,13 +12,13 @@ Use the [Unity 6000.0 HDRP installation instructions](../README.md#first-launch-
 
 ## First trip
 
-1. Host on LAN in calm water, leave the throttle neutral and start a stopwatch on spawn. The trial starts beside two feeding schools. Walk aft of the port ice chest to the first yellow socket. Stand close to its numbered rail, press **R** and turn outward. On port look left when facing the bow. F3 shows the current rail, hook ID and revisions.
-2. Look toward the circling gulls. **B** switches from strip bait to a faster flash jig with a shorter bite window. Aim level for roughly 11 m. Looking down shortens the cast. Click **left mouse** to cast, then release. Short taps can tilt the float. Wait for the full dip and click again when **BITE** appears. An early strike misses. Recast for free after a miss or break.
-3. Hold **left mouse** to reel. Follow the left or right pull with your aim. During a surge or high tension, release and hold **right mouse** to ease. Release both buttons when slack appears during the run. When the surge ends, reel up the slack and then draw the fish in. Watch the segmented meter and listen to the ratchet. A skipper running away from the fish increases load. Click the left mouse button at **Swing fish aboard**. The rod parks automatically. Turn toward the deck just inboard of your feet. Either player can press **R** within 1.18 m to grab the flopping fish. Beat it to the stern opening.
-4. Carry the mackerel to the port ice chest. You or a friend can open it with **E**. **R** deposits it, **G** drops it. The first deposit starts the value readout and unlocks the outer school. Check the first-fish time. Time a new player to measure the five-minute target.
-5. Collect any remaining loose fish. Keep the chest open. **R** adds ice to the current batch, **R** seals the box, **R** picks it up. Walk to the yellow pad and press **R** to latch it. The colored flush cover marks the used slot. **G** while carrying returns the sealed box to the station. **E** closes the chest when hands are free. **F8** on the host clears the whole trial including catch. **F9** resets only the original cargo tote.
+1. Host on LAN in calm water, leave the throttle neutral and start a stopwatch on spawn. The trial starts beside two feeding schools. Walk aft of the port ice chest to the first yellow socket. Stand close to its numbered rail, press **E** and turn outward. On port look left when facing the bow. F3 shows the current rail, hook ID and revisions.
+2. Look toward the circling gulls. **E** switches from strip bait to a faster flash jig with a shorter bite window. Aim level for roughly 11 m. Looking down shortens the cast. Click **left mouse** to cast, then release. Short taps can tilt the float. Wait for the full dip and click again when **BITE** appears. An early strike misses. Recast for free after a miss or break.
+3. Hold **left mouse** to reel. Follow the left or right pull with your aim. During a surge or high tension, release and hold **right mouse** to ease. Release both buttons when slack appears during the run. When the surge ends, reel up the slack and then draw the fish in. Watch the segmented meter and listen to the ratchet. A skipper running away from the fish increases load. Click the left mouse button at **Swing fish aboard**. The rod parks automatically. Turn toward the deck just inboard of your feet. Either player can press **E** within 1.18 m to grab the flopping fish. Beat it to the stern opening.
+4. Carry the mackerel to the port ice chest. You or a friend can open it with **E**. **E** again deposits it, **G** drops it. The first deposit starts the value readout and unlocks the outer school. Check the first-fish time. Time a new player to measure the five-minute target.
+5. Collect any remaining loose fish. Keep the chest open. **E** adds ice to the current batch, **E** seals the box, **E** picks it up. Walk to the yellow pad and press **E** to latch it. The colored flush cover marks the used slot. **G** while carrying returns the sealed box to the station. **R** closes the chest, or **E** when the tub is empty. **F8** on the host clears the whole trial including catch. **F9** resets only the original cargo tote.
 
-**Parking a rod.** **G** parks the rod, leaving a live line at its socket. Another player can take it with **R**. **X** cancels the active line and releases any hooked fish. The free rod remains usable. A full tub leaves later fish alongside until space opens. Park those rods, stow a box and reclaim the rods.
+**Parking a rod.** **G** parks the rod, leaving a live line at its socket. Another player can take it with **E**. **X** cancels the active line and releases any hooked fish. The free rod remains usable. A full tub leaves later fish alongside until space opens. Park those rods, stow a box and reclaim the rods.
 
 ### Reading a school
 
@@ -35,11 +35,11 @@ These are prototype settings. The host chooses an approach at cast time using th
 
 ### Hand off a hooked fish
 
-Stand together at one socket. Have the second player press **R** on the occupied rod. The owner sees the tug prompt and presses **R** to pass or **Q** to brace and keep it. With crew pranks enabled, an unanswered request transfers after 1.5 seconds. With pranks disabled, the owner must accept. Compare hook IDs with F3 before and after. Check that only the new owner reels and lifts. A helper who moves out of range or takes another item cannot take the rod. The fish continues fighting during the exchange.
+Stand together at one socket. Have the second player press **E** on the occupied rod. The owner sees the tug prompt and presses **E** to pass or **Q** to brace and keep it. With crew pranks enabled, an unanswered request transfers after 1.5 seconds. With pranks disabled, the owner must accept. Compare hook IDs with F3 before and after. Check that only the new owner reels and lifts. A helper who moves out of range or takes another item cannot take the rod. The fish continues fighting during the exchange.
 
 ### Landing and recovery
 
-The angler can pick up their own fish. A helper can wait inboard of the rail with hands free. The rod stays reserved during the swing, on deck and while carried. When several fish are within reach, **R** picks the closest one. Dropping a fish hands the opportunity to anyone. A departing, shoved or airborne carrier leaves the catch at the last known deck position. An escaped fish releases its spot and leaves the rail ready for another cast.
+The angler can pick up their own fish. A helper can wait inboard of the rail with hands free. The rod stays reserved during the swing, on deck and while carried. When several fish are within reach, **E** picks the closest one. Dropping a fish hands the opportunity to anyone. A departing, shoved or airborne carrier leaves the catch at the last known deck position. An escaped fish releases its spot and leaves the rail ready for another cast.
 
 Only **Deposit** awards the estimate, updates the source school, starts freshness and unlocks the next fishing ground. Loose and carried fish each reserve one of four places, so a simultaneous lift cannot overflow the tray. Finish collecting or let a fish escape before icing. **G** returns a sealed box to the chest. Reopen the lid if a crewmate closed it.
 
@@ -160,7 +160,7 @@ The portable checks include bending under load, all 12 rail and bait combination
 
 | Trial | What to record |
 | --- | --- |
-| Deck catch | Bring two crew to one rail. Both try **R** on deck. Verify a single carrier. Drop, exchange, shove, jump, disconnect and rejoin. Compare the pending count, then check a single deposit, and test F8 while carrying |
+| Deck catch | Bring two crew to one rail. Both try **E** on deck. Verify a single carrier. Drop, exchange, shove, jump, disconnect and rejoin. Compare the pending count, then check a single deposit, and test F8 while carrying |
 | Ice chest | Open from both sides of the aisle. Try closing before deposit. Verify no credit through a closed lid. Check the tray and ice at all fill levels, lid clearance, the hinge and carrying a sealed tray. Repeat in swell |
 | Escape | Ignore a loose fish at each rail. Verify the catch leaves through the ladder gap, releases its rail and reservation and never adds value. Try a pickup while rolling at the stern under lag |
 | Rod pose | Try FOV 55, 78 and 105. Cast at the shortest and longest range, crouch, turn, then reel and ease. Record clipping, line continuity, finger contact and whether the float remains visible against foam |

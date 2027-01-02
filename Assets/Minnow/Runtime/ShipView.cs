@@ -44,7 +44,7 @@ namespace Minnow
             "HatchCover","TowHandle","LiveMackerel","JunkGnome","JunkDuck","JunkCrate","JunkBarrel","JunkBathtub","JunkSuitcase","JunkFlamingo","JunkDisco","JunkTrophy","JunkGlove","GrapnelHook",
             "TrollingRod","TrollingLure","SeaBoot","Underpants","BeerCan","Cigarette","DieBone","DieRed","IceMallet","IcePusher","PowerBoard","RepairPlate","RepairWrench","BilgePump","CatchBucket","TunaRod","Gaff","TailRope","JonahCrab","JonahCrabFar","JonahCrabEggs","TunaHarpoon",
             "LandedHalibut","LineCod","Porbeagle","CodEnd","TableCrab","TableFish","LooseShrimp","ScallopDredge","Scallop","DeckRock","FreeingPort","FilletKnife",
-            "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
+            "HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronLiftSigns","HeronGateSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm","HeronLine","HeronCanopy","HeronControls","HeronPackTable","HeronLiftCase","HeronMark","HeronFenderOrange","HeronFenderYellow","QuayRopeCoil","BrailScoop","WorkGlove","HarbourSeal",
             "NetFloat","NetFloatYellow","PotTable","PotTableBed","PotStop","PotRam","PotMarker","PotBuoy","HookBlock","SignalLamp","CrabBasket","BaitTable","KingCrab","KingCrabFar","KingCrabEggs","WellLatch","ReturnHandle",
             "Squid","SquidFar","SquidLamp","SquidBasket","SquidJig","JigReel",
             "Puffin","PuffinFar","HerringGull","HerringGullFar","Eider","EiderFar","Gannet","GannetFar","BaldEagle","BaldEagleFar","ArcticTern","ArcticTernFar",
@@ -198,6 +198,8 @@ namespace Minnow
                 if(pole)HoldRod(i,pole.rotation,pole.TransformPoint(Minnow.Heron.PoleView.Grip(-1)),pole.TransformPoint(Minnow.Heron.PoleView.Grip(1)),-1); // Neither hand is on a crank.
                 var h=w.Crew[i];
                 if(h.Active && h.Box)Press(i,heron.Deck.TransformPoint(Minnow.Heron.HeronView.Crate(h,h.Yaw)),heron.Deck.rotation*Quaternion.Euler(0,h.Yaw,0),new Vector3(.245f,.09f,-.06f));
+                var needle=heron.Needle(w,i); // The left glove round the handle of the needle that somebody mends with. Their own hidden body never clears its hands.
+                if(needle && sailors[i].gameObject.activeInHierarchy)Hold(i,needle.TransformPoint(0,0,-.12f),needle.rotation*new Vector3(.5f,-.85f,0),needle.forward);
             }
         }
         // This player's own gloves on the crate, pusher or crab basket that ShowHeron or ShowNorthbound just drew. eye: camera.
@@ -671,7 +673,7 @@ namespace Minnow
             load.gameObject.SetActive(world.Cargo!=0);
             load.localPosition=Deck.Cargo(world.Cargo).U();
             Fittings(world,false);Cable(world.Anchored);
-            DeckLight(world.Lamp!=0);
+            DeckLight((world.Lamp&Snapshot.LampLit)!=0);
             for(int i=0;i<sailors.Length;i++)
             {
                 var s=world.At(i); var model=sailors[i];

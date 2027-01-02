@@ -46,19 +46,19 @@ namespace Minnow
         // works those out alone.
         // This is the only place that sets it. The scene generator reads it from here.
 #if MINNOW_COMMERCIAL
-        public const ushort Protocol=643;
+        public const ushort Protocol=655;
 #else
-        public const ushort Protocol=642;
+        public const ushort Protocol=654;
 #endif
-        public const ushort NetPracticeProtocol=644;
-        public const ushort LinePracticeProtocol=645;
-        public const ushort TestProtocol=646; // Test companies. Raise it with either number above.
-        public const ushort NetFishingProtocol=647;
-        public const ushort HeronPracticeProtocol=648;
-        public const ushort NorthboundPracticeProtocol=649;
-        public const ushort SquidPracticeProtocol=651;
-        public const ushort TunaPracticeProtocol=652;
-        public const ushort GillPracticeProtocol=653;
+        public const ushort NetPracticeProtocol=656;
+        public const ushort LinePracticeProtocol=657;
+        public const ushort TestProtocol=658; // Test companies. Raise it with either number above.
+        public const ushort NetFishingProtocol=659;
+        public const ushort HeronPracticeProtocol=660;
+        public const ushort NorthboundPracticeProtocol=661;
+        public const ushort SquidPracticeProtocol=663;
+        public const ushort TunaPracticeProtocol=664;
+        public const ushort GillPracticeProtocol=665;
 
         void Awake()
         {
@@ -371,7 +371,7 @@ namespace Minnow
                 Gain=ocean.Gain,Weather=(byte)ocean.Weather,OceanTime=ocean.water.simulationTime,
                 Anchored=sim.Anchored,Pilot=sim.Pilot,Pranks=(byte)(sim.Pranks ? 1:0),Throttle=sim.Throttle,Rudder=sim.Rudder,Cargo=sim.Cargo,
                 Hatch=(byte)(sim.HatchOpen ? 1:0),Ice=(byte)(sim.IceOpen ? 1:0),
-                Support=vessel.Support,Lamp=(byte)(sim.Lamp ? 1:0),Line=sim.Line,Box=sim.Box,Fishing=sim.Fishing,
+                Support=vessel.Support,Lamp=(byte)((sim.Lamp ? Snapshot.LampLit:0)|(sim.Horn ? Snapshot.HornOn:0)),Line=sim.Line,Box=sim.Box,Fishing=sim.Fishing,
                 A=c[0],B=c[1],C=c[2],D=c[3],E=c[4],F=c[5]};
             Accept(snap);
             if (tick%2==0) local.WorldRpc(snap);
@@ -590,6 +590,7 @@ namespace Minnow
             {
                 float clock=(shownFrom.Tick+(to.Tick-shownFrom.Tick)*alpha)*Motor.Dt;
                 float gas=Mathf.Lerp(shownFrom.Throttle,to.Throttle,alpha);
+                BlowSpray(ocean.contact);
                 ocean.contact.Show(contactFrame,display.Epoch,clock,gas,eyes,
                     display.Risk.Alert || display.Risk.Water.Alarm || display.Risk.Storm);
             }

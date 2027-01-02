@@ -82,6 +82,41 @@ namespace Minnow
             for(int t=0;t<500;t++){w.Ice.Step(.3,-.3);Out();} // Starboard rail and bow down, radians.
         });
 
+        // Wherever a leaning boat leaves ice, somebody can get behind it and push it on. On the Blue Heron it used to end beside the wheelhouse, where nobody fits.
+        static void BoatIceCorners()=>EveryBoat(()=>
+        {
+            var spots=Footing();var plan=BoatIce.Plan;var rest=new Dictionary<(int,int),Chunk>(); // rest: one heap for each place where they stop, by quarter metre.
+            for(int lean=0;lean<8;lean++)for(double s=.1-plan.Half(0);s<=plan.Half(0);s+=.6)for(double at=plan.Stern;at<=plan.Bow;at+=.6)
+            {
+                double roll=.25*Math.Round(Math.Sin(lean*Math.PI/4)),pitch=.25*Math.Round(Math.Cos(lean*Math.PI/4)); // Radians. All eight directions.
+                var ice=new IceField(plan);ice.Loose[0]=new Chunk{Grams=4000,S=s,F=at};
+                Chunk before=default;
+                for(int t=0;t<500;t++){before=ice.Loose[0];ice.Step(roll,pitch);}
+                var heap=ice.Loose[0];
+                if(heap.S==before.S && heap.F==before.F)Check(Math.Abs(heap.VS)+Math.Abs(heap.VF)<.2,$"Gathers speed against a fitting at {heap.S:F2} {heap.F:F2}");
+                heap.VS=heap.VF=0;rest[((int)Math.Round(heap.S*4),(int)Math.Round(heap.F*4))]=heap;
+            }
+            var w=IcyTrip(out var f);var input=new Command[6];int seq=0;
+            foreach(var heap in rest.Values)
+            {
+                bool moved=false;                       // Somebody pushed it half a metre, or over the side.
+                for(int n=0;n<64 && !moved;n++)
+                {
+                    double yaw=n%16*Math.PI/8,back=n/16%2==0?1.15:.8;                       // Which way they push, radians, and how far behind the ice they stand, metres.
+                    V feet=new V((float)(heap.S-Math.Sin(yaw)*back),0,(float)(heap.F-Math.Cos(yaw)*back))+(n<32?0:.4f)*new V((float)Math.Cos(yaw),0,-(float)Math.Sin(yaw));
+                    if(Deck.Blocked(feet,1.78f,0) || !spots.Exists(v=>V.Distance(v,feet)<.12f))continue;
+                    Array.Clear(w.Ice.Loose,0,w.Ice.Loose.Length);w.Ice.Loose[0]=heap;
+                    w.Crew[0].Board(feet);w.IceHands[0]=new IceHand{Has=true,Tool=Tool.Pusher,Down=true};
+                    for(int t=0;t<100 && !moved;t++)
+                    {
+                        input[0]=new Command{Seq=++seq,Z=1,Yaw=(float)(yaw*57.29578)};w.Tick(input,f,f,sea);
+                        var now=w.Ice.Loose[0];moved=now.Grams==0 || Math.Pow(now.S-heap.S,2)+Math.Pow(now.F-heap.F,2)>.25;
+                    }
+                }
+                Check(moved,$"Nobody can push ice from {heap.S:F2} {heap.F:F2}");
+            }
+        });
+
         // A deck full of broken ice stops strikes that would land on it, not the ones that fall straight into the sea.
         static void BoatIceFull()=>EveryBoat(()=>
         {

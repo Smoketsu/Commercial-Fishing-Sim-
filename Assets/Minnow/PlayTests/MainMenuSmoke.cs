@@ -176,6 +176,24 @@ namespace Minnow
                 Assert.That(Keys.Waiting,Is.Null,"forgotten without the key page");
                 Keys.Reset();
                 Assert.That(Keys.Changed,Is.False);
+
+                // While the prompt offers R on E, a press of E is R until it is released, also when the prompt is gone by then.
+                InputSystem.QueueStateEvent(board,new KeyboardState());
+                InputSystem.Update();
+                Keys.Lend("R");
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.E));
+                InputSystem.Update();
+                Assert.That(board.rKey.isPressed && !board.eKey.isPressed,Is.True,"E stands in for R");
+                for(int i=0;i<4;i++)yield return null;
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.E,Key.W));
+                InputSystem.Update();
+                Assert.That(board.rKey.isPressed && !board.eKey.isPressed,Is.True,"and stays R while it is held");
+                InputSystem.QueueStateEvent(board,new KeyboardState());
+                InputSystem.Update();
+                Assert.That(board.rKey.isPressed,Is.False,"released");
+                InputSystem.QueueStateEvent(board,new KeyboardState(Key.E));
+                InputSystem.Update();
+                Assert.That(board.eKey.isPressed && !board.rKey.isPressed,Is.True,"E is itself again");
             }
             finally
             {

@@ -16,7 +16,24 @@ Contract one is always the same. From contract two, the game writes three offers
 4. Set the quota from the design's curve: $1,200, $1,600, $2,300, $3,200 and $4,400 for four crew and three days, then 10% more each time. Crew size changes it as before, and so does the number of days.
 5. Lower the quota if it is above seven eighths of what the gear brings on good days in that region. Contract one asks up to 87% of a full Tin Minnow, so no offer asks for a larger share than that. This changes no price.
 
-Every sale counts toward the quota, whichever fish the buyer asked for.
+Only the fish the buyer asked for counts toward the quota. Everything else is still paid, and the money is the company's. So pollock from the rods earn cash on a herring job, but bring its quota no nearer. Three places say so:
+
+- The card of the job: "Herring: sell $1,120 in 3 days", and "Only herring counts" beside it between the days.
+- The summary at sea, while Tab is held: "Target: only herring counts".
+- The PAY tab after a sale: "Other fish, not counted", with the dollars.
+
+In contract one every fish counts, so a new crew can't go wrong with its first catch, and its card says "Any fish". A contract signed before this rule keeps the old one to its end, because a signed contract never changes. Its card says "Any fish" too.
+
+`Day` in `CatchPlan.All` is therefore the money one good day brings **in that fish**. It went down for the gear that needed other fish beside it, and the quotas with it:
+
+| Gear | Day before | Day now | Why |
+| --- | ---: | ---: | --- |
+| Rods, mackerel or pollock | $600 | $450 | About a quarter of what a rod lands is another kind, see [More fish](More-Fish.md) |
+| Longline, cod or halibut | $640 | $320 | Two boxes. The other $320 were rod fish |
+| Gillnet, cod | $640 | $400 | The middle of [what a script catches](Gillnets.md) |
+| Gillnet, pollock | $600 | $450 | Nets and rods together |
+
+These are estimates, not measured with players. The quota is never above seven eighths of them.
 
 A player who sails alone with the [hired deckhand](Deckhand.md) gets the same offers and quotas as a crew of two.
 
@@ -34,6 +51,7 @@ A company keeps its gear, money, crew and training from one contract to the next
 - Older saves open, including finished companies, which can now go on. Nothing in the file changes until the crew acts.
 - An older build cannot open a company that is past contract one. Back up saves before trying an older build.
 - Every contract is saved whole, so changing the generator later never changes a signed one.
+- Saves past contract one have new marks since only the contract's fish counts, `CFYD` and `CFYZ`. Saves with the older marks open as before. Builds up to version 49 refuse the new ones, because they would count every sale.
 
 ## Add a region
 
@@ -165,6 +183,15 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `SeaTrial.railChoice`, `NextRail` | SeaTrial.Payday.cs | The captain's pick, and the kit that will be fitted next. Host only |
 | `SeaTrial.KitPick` | SeaTrial.Desk.cs | The captain's button to change the kit |
 | `Contracts.Most` | Contracts.cs | The most a contract may ask for one gear, place and length |
+| `Contract.Strict` | Contracts.cs | True when only the contract's own fish counts toward the quota. False for contract one and for contracts signed before this rule |
+| `CatchPlan.Day` | Contracts.cs | Dollars one good day brings in the plan's own fish at fresh prices |
+| `Receipt.Other`, `Credit` | Payday.cs | Dollars of a day's sale from other fish, 0 where every sale counts, and the dollars that count toward the quota |
+| `Receipt.Sort(fish,rods)` | Payday.cs | Works out `Other` at the sale. `fish`: what the contract asks for. `rods`: cents that the rod fish of that kind are worth. `all`, `sold`: cents and dollars of all rod fish |
+| `CatchHold.Worth(kind)`, `InTub(sort)` | FirstFish.cs | Cents that the rod fish of one kind aboard bring, and those of one sort in the tub |
+| `CatchHold.schools` | FirstFish.cs | What the mackerel and the pollock in the latched boxes brought, 16 bits each, in half dollars. Needed because a latched box keeps only its worth. After a theft by pelicans each kind loses the same share |
+| `CFYD`, `CFYZ`, `strict` | PortCodec.Commercial.cs, PortCodec.cs | Marks of saves and reports that hold `Strict` and `Other`: an ordinary company past contract one, and a test company. `strict`: whether the file being read has one |
+| `TestFill(pollock)` | TestCompany.cs | The test menu and the scripted campaign fill the chest with mackerel, or with pollock for a pollock job |
+| `LooseSave`, `AnyFish` | ContractScenarios.cs, CareerScenarios.cs | A save of version 49 in the middle of a herring job, and the helper that gives a job the old rule in checks about money and days |
 | `Region.Now` | Region.cs | Region the main game is in |
 | `Region.Coast` | Region.cs | Metres to the nearest shore. Null in Gull Inlet |
 | `Region.Water` | Region.Water.cs | The region's water. Null in Gull Inlet |
@@ -198,12 +225,12 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Longline kit, cod or halibut | 640 | An estimate. The scripted crew landed 15 fish in six sets, so two boxes of cod and four of rod fish |
 | Gillnet, cod | 640 | The longline's number, until prices are balanced. One scripted person lands $520 to $880 a day in Gull Inlet |
 | Gillnet, pollock | 600 | The rods' number. The net alone lands $75 to $350 a day in Gull Inlet, so the rods make up for it |
-| Blue Heron, mackerel | 1,200 | Twelve boxes |
-| Blue Heron, pollock | 1,200 | Twelve boxes |
-| Blue Heron, herring | 1,800 | Twelve boxes |
+| Blue Heron, mackerel | 1,200 | Twelve boxes, from when her hold took no more. It now takes 96, and the contracts stayed as they were |
+| Blue Heron, pollock | 1,200 | The same |
+| Blue Heron, herring | 1,800 | The same |
 | Northbound, king crab or Jonah crab | 1,000 | Four live baskets of 20 at $12.50 |
 | Blue Heron, shrimp | 1,200 | An estimate: eight boxes at $150. Sorting takes time, so not the full twelve |
-| Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land that in one landing of 7.2 minutes, walking not counted |
+| Blue Heron dredge, scallops | 1,200 | Eight boxes at $150. Two scripted players land a full hold of twelve in one landing of 6.8 minutes, walking not counted |
 | Blue Heron poles, skipjack | 900 | Six boxes at $150. Two scripted players land $676 to $938 a day |
 | Tuna rods and harpoon, tuna | 600 | One fish. A scripted crew of four lands $720 a day in 14 minutes |
 | Jig lines at night, squid | 600 | A scripted crew of four lands $900 in 14 minutes and never misses, so a real one is given less |

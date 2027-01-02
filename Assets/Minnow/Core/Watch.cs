@@ -128,8 +128,9 @@ namespace Minnow
             Cargo=side; return true;
         }
 
-        public const string Steering="WASD  Engine and steering     E  Leave"; // The prompt at the wheel of every boat.
+        public const string Steering="WASD  Engine and steering     Hold H  Horn     E  Leave"; // The prompt at the wheel of every boat.
         public const string Shifting="E  Move ballast"; // The prompt at the weight.
+        public const string Hauling="Hold LMB  Haul line"; // The prompt at the life ring's post while the ring is out.
         public static string Prompt(Sailor s, Frame f, Ring line, int cargo, ulong pilot, bool hatch=false, bool ice=false)
         {
             if (s.Mode==Mode.Helm) return Steering;
@@ -145,7 +146,7 @@ namespace Minnow
             {
                 case Fixture.Helm: return pilot==0 ? "E  Take the wheel" : "Wheel in use";
                 case Fixture.Ring: return line.State==RingMode.Rack ? "E  Take life ring" :
-                    line.State==RingMode.Held ? "Ring in use" : "Hold LMB  Haul line";
+                    line.State==RingMode.Held ? "Ring in use" : Hauling;
                 case Fixture.Ladder: return "E  Climb ladder";
                 case Fixture.Ice: return ice ? "E  Close ice chest" : "E  Open ice chest";
                 case Fixture.Hatch: return Deck.Big ? "Engine intake, bilge pump and patches" : hatch ? "E  Close hatch" : "E  Open hatch";
@@ -376,6 +377,12 @@ namespace Minnow
             // Hauled along her side, the ring passes between her and the quay, or it would hang on the corner of the quay.
             // Further ahead than half a metre past her bow it keeps clear of the land.
             bool Beside(){V q=f.Local(Line.Point);return attached && q.Z>Deck.Ladder.Z && q.Z<Deck.Pick(7.65f,10.1f,17.9f) && MathF.Abs(q.X)<side+.5f;}
+            if (pull || Line.State==RingMode.Returning)
+            {
+                // The line comes in at the same speed past the boat, whatever way she has on. Hauled only through the water, a ring astern of the Blue Heron at full speed hardly came nearer.
+                V gone=tickHull is Frame was?end-was.World(Deck.Ladder):V.Zero; // How far the ladder went in this tick.
+                gone.Y=0;Line.Point+=gone;
+            }
             float d=V.Distance(Line.Point,end);
             if (!attached && (d>32 || pull)) Line.State=RingMode.Returning;
             if (Line.State==RingMode.Flying) return;

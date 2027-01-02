@@ -14,6 +14,7 @@ namespace Minnow
         public AnchorState Anchored {get;private set;}  // Sent to guests in Snapshot.Anchored.
         public V AnchorAt {get;private set;}            // Where the boat is held, on flat water. Only means something while Holding.
         bool braking;                                   // The captain holds the hard stop this tick.
+        public bool Horn {get;private set;}             // The captain holds the horn this tick. Sent to guests in Snapshot.Horn.
         int sinking;                                    // Ticks until the anchor reaches the bottom.
         public bool HardStop=>!Towed && (braking || Anchored==AnchorState.Dropping); // Vessel.Drive brakes the hull, but never against the launch.
 
@@ -31,6 +32,7 @@ namespace Minnow
         {
             int helm=Pilot==0?-1:Find(Pilot);           // The captain's crew slot, or -1.
             braking=helm>=0 && inputs[helm].Has(Buttons.Sprint); // At the wheel this bit is Space. Unlike Jump, it survives a late packet.
+            Horn=helm>=0 && inputs[helm].Has(Buttons.Work);      // At the wheel this bit is H.
             if(Held || Towed || Kraken.Carries)RaiseAnchor();
             if(!braking && Anchored==AnchorState.Up)return;
             Throttle=0;

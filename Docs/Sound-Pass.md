@@ -25,6 +25,8 @@ Nobody has judged these by ear yet. The takes were picked from their description
 | Rock paper scissors slap | A fish hitting the deck | `Smack0` or `Smack1`. The same one can play twice in a row |
 | A mug or plate breaks on the floor in a storm | A latch | `Smash` |
 | Anchor dropped or raised | Silent | `AnchorChain` |
+| The captain holds H at the wheel | Silent | `Horn`, a seamless loop. See [Horn](Horn.md) |
+| Bell buoys at Bell Bank in the main game | A bell every 4 seconds | A bell every 30 seconds |
 | Engine on the two big boats | Same as Tin Minnow | Same recording, slower and deeper |
 
 ## Numbers to tune
@@ -32,6 +34,7 @@ Nobody has judged these by ear yet. The takes were picked from their description
 | Name | File | Value | Meaning |
 | --- | --- | --- | --- |
 | `BigEngine` | `SeaTrial.DeckSound.cs` | 0.72 | Engine speed and pitch on the big boats, as a share of Tin Minnow's |
+| `BellPause` | `BellScenery.cs` | 30 s, 4 s in the fog and night practices | Time from one bell buoy's stroke to the other's. The practices are steered by ear |
 | `ThunderFrom` | `SeaTrial.StormSound.cs` | 0.6 | Storm strength, 0 to 1, from which it thunders |
 | `nextThunder` | `SeaTrial.StormSound.cs` | 4 to 11 s, then 16 to 44 s | Time of the next clap |
 | `thunderGain` | `SeaTrial.StormSound.cs` | 0.35 to 0.75 | Loudness of each clap |

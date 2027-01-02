@@ -78,7 +78,7 @@ White Shelf's weather, ice and strike rules ([Icing 2.2](Icing-2.2.md)), placed 
 2. The ice has real weight where it sits, so the boat leans to windward and rides lower.
 3. Enough ice on one side puts that rail under. Water comes aboard more slowly than one pump clears it.
 4. Take a rubber mallet to break it. Ice struck off a rail falls outside. Ice off a roof, the drum or the pot stack lands on deck.
-5. Take a pusher to shove the deck ice under the rail. Loose ice slides to the low side by itself when she leans.
+5. Take a pusher to shove the deck ice under the rail. Loose ice slides to the low side by itself when she leans. It stops at whatever is in its way and comes off again when she rolls back. It never comes to rest where nobody can get behind it.
 
 | Key | What it does |
 | --- | --- |
@@ -126,7 +126,11 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `iceSky.Spray` | 0–1 | Shelter times weather: 0.6 in clear air, 1 in a squall |
 | `IcePlan.Patches` | 8, 9 and 8 | Surfaces that collect ice: `SR`, `PR` rails, `RF`, `HS` roofs, `DR` net drum, `RK` pot stack |
 | `IcePlan.Bite` | 4,000, 20,000 and 20,000 | Grams one good strike breaks on Tin Minnow, the Blue Heron and the Northbound |
-| `IcePlan.Stern`, `Bow`, `Sill`, `Half`, `Eject` | per boat | Deck edges loose ice stops at, the sill's reach inboard, half width, and what keeps ice out of fittings |
+| `IcePlan.Stern`, `Bow`, `Sill`, `Half`, `Eject` | per boat | Deck edges loose ice stops at, the sill's reach inboard, half width, and what keeps ice out of fittings. The Blue Heron's `Bow` is 1.5 m, short of the wheelhouse steps. At 3.2 m ice slid into the corners beside the wheelhouse, where nobody fits |
+| `BoatIce.gap` | 0.2 | Metres kept between a piece and a fitting, so a pusher gets behind it |
+| `BoatIce.Edges`, `s0`, `s1`, `f0`, `f1` | metres | The edges of a fitting with that gap: port, starboard, aft and forward. No edges for what hangs overhead or lies flat |
+| `BoatIce.Clear`, `Way` | | Moves a piece out of a fitting by its nearest free side. A side is not free against a rail, the stern or the bow, or where another fitting stands. `half`: deck half width there. `least`, `toS`, `toF`: the shortest way out so far and where it leads |
+| `s0`, `f0` in `IceField.Step` | metres | Where a piece slid to before a fitting moved it. If it was moved, it loses its speed in that direction |
 | `BoatIce.Awash` | 900, 11,000 and 13,000 | Sideways pull that puts a rail under, kg times metres off the middle |
 | `BoatIce.Rack`, `Grab` | per boat, 1.1 | Where to stand for a tool, and how close, metres |
 | `IceHand.Has`, `Tool`, `Down`, `Since`, `Said` | | A person's tool, whether the blade is down, ticks since their last strike, and the answer to their last order |
@@ -144,7 +148,7 @@ On the Northbound ice forms only on the working deck, between her house and her 
 | `ExpectIceCoast` | | Calls `Prepare` unless the coast is already built |
 | `CrabGround.Here` | | True in Gull Inlet, the only region with crab grounds |
 | `Watch.Ice`, `IceHands`, `IceChanged`, `IceWash`, `IceSpray` | | The host's live copies of the same things |
-| `IcePracticeProtocol` | 650 | Network version of this practice |
+| `IcePracticeProtocol` | 662 | Network version of this practice |
 | `other` in `IceGuide.Hint` | | What else a key does where someone stands with a tool. The tool's keys come first, and the screen shows two actions |
 | `iceRequest`, `icePractice` | | The next connection is this practice, and the current one is |
 | `iceSeen`, `iceView`, `iceCoast` | | Newest ice this screen has, and the two things that draw it |
