@@ -118,7 +118,12 @@ namespace Minnow
         // How far a can is lifted to the mouth, 0 to 1. held: seconds since it was opened.
         public static float Sip(float held)=>SeaMotion.Ease(1.6f*Mathf.Sin((held-.6f)*1.95f));
 
-        public void Hide(){if(root.gameObject.activeSelf)root.gameObject.SetActive(false);HideMouths(-1);}
+        public void Hide()
+        {
+            if(root.gameObject.activeSelf)root.gameObject.SetActive(false);
+            HideMouths(-1);
+            System.Array.Clear(had,0,had.Length);           // Nobody drinks while this is hidden, so the next drink is a new one.
+        }
         void HideMouths(int i)                              // One place, or all of them for -1.
         {
             for(int k=0;k<6;k++)if((i<0 || i==k) && cigs[k])cigs[k].gameObject.SetActive(false);
