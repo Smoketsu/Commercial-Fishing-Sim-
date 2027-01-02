@@ -181,13 +181,17 @@ namespace Minnow
 
         // Only these swim high enough for the net. Other kinds stay on the bottom, and pollock dive out under it.
         static bool Ringable(MarketFish kind)=>kind==MarketFish.Mackerel || kind==MarketFish.Herring || kind==MarketFish.Salmon;
+        V Middle() // Middle of the floats, on flat water.
+        {
+            V sum=V.Zero;
+            for(int i=0;i<gear.Count;i++)sum+=gear.Top(i)/gear.Count;
+            return Fishery.Flat(sum);
+        }
         // Fish shy from netting, so a school that the net goes round gathers in the middle. A turn that is too wide, too tight or
         // off to one side then still closes round them.
         void Herd()
         {
-            V middle=V.Zero;                // Middle of the floats, on flat water.
-            for(int i=0;i<gear.Count;i++)middle+=gear.Top(i)/gear.Count;
-            middle.Y=0;
+            V middle=Middle();
             for(int g=1;g<day.Groups.Length;g++)
             {
                 V way=middle-day.Groups[g].Center; // From the school to that middle.
@@ -208,14 +212,22 @@ namespace Minnow
             // The place it keeps to moves along for the rest of the day. Most regions work out the middle from that place again each tick.
             school.Center+=step;Shift(day,g,step);
         }
+        /// <summary>
+        /// Whether a fish of school s can be within reach of p, seen from above. Saves working out every fish of the others. p: world position. reach: metres.
+        /// Not in School, because Tools/Operations builds with an older Grounds.cs.
+        /// </summary>
+        public static bool Near(Population.School s,V p,float reach)=>s.SampleProfile!=null || Inlet.Range(s.Center,p)<=s.Spread+reach; // A practice may put its fish anywhere.
         // Which fish the ring holds: inside the floats seen from above, and above the weights. An open ring is closed with a straight line.
         void Encircle()
         {
             ring.Clear();
+            V middle=Middle();              // Middle of the floats, on flat water.
+            float wide=0;                   // Metres from there to the farthest float.
+            for(int i=0;i<gear.Count;i++)wide=MathF.Max(wide,Inlet.Range(middle,gear.Top(i)));
             for(int g=1;g<day.Groups.Length;g++)
             {
                 var kind=(MarketFish)(byte)day.Groups[g].Species; // Both enums number these fish alike.
-                if(!Ringable(kind))continue;
+                if(!Ringable(kind) || !Near(day.Groups[g],middle,wide))continue;
                 int n=day.Query(g,day.Tick,scan,out _); // n: free fish in this school.
                 for(int i=0;i<n;i++)
                 {

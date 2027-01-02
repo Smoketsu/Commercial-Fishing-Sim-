@@ -34,15 +34,15 @@ namespace Minnow
             n^=n>>16;n*=0x7feb352d;n^=n>>15;
             return (int)(n&31)+(int)(n>>8&31);
         }
-        public const float Near=200,Remote=1000;      // Metres from the berth where fish start to grow larger, and where they stop.
+        public const float Near=200,Fifth=1000,Remote=1600; // Metres from the berth where fish start to grow larger, where a usual one is a fifth longer, and where they stop growing.
         // Fish that live far from the dock are larger: few small ones are left out there. The limits stay the same.
         // size: from Roll. metres: from the berth to the water the fish keeps to.
         public static int Grown(int size,float metres)
         {
-            float far=Math.Clamp((metres-Near)/(Remote-Near),0,1); // 0 by the dock, 1 far out. There a fish of the usual size is a fifth longer.
+            float far=(Math.Clamp(metres,Near,Remote)-Near)/(Fifth-Near); // 0 by the dock, 1 at Fifth, 1.75 at Remote.
             return (int)MathF.Round(Steps*MathF.Pow(size/(float)Steps,1/(1+far)));
         }
-        public const int Trophy=56;                   // Smallest size number of a trophy, 1.4 times the usual length. One fish in forty near the dock and one in eleven far out.
+        public const int Trophy=56;                   // Smallest size number of a trophy, 1.4 times the usual length. One fish in forty near the dock, one in eleven at Fifth and one in seven at Remote.
         // What a fresh fish of this size sells for, cents, to the nearest 50. It goes by length, and a trophy pays double.
         // price: for the usual size. size: 0 to Steps, or below 0 for what is sold at one price.
         public static int Worth(int price,int size)=>size<0?price:(int)MathF.Round(price*ScaleOf(size)*(size>=Trophy?2:1)/50)*50;

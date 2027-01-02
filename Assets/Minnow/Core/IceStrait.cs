@@ -101,19 +101,25 @@ namespace Minnow
             Deep("Anvil foot",StockKind.Cod,P(560,330),26),
             Deep("North wall",StockKind.Cod,P(900,1080),28),
             Deep("Strait trench",StockKind.Halibut,P(1130,850),16),
-            Deep("East hole",StockKind.Halibut,P(1720,800),18)};
+            Deep("East hole",StockKind.Halibut,P(1720,800),18),
+            Deep("North mouth",StockKind.Cod,P(1800,1000),32),
+            Deep("Far hole",StockKind.Halibut,P(1860,860),21)};
         public HerringGround[] Herring {get;}={
             Net("West water",P(330,660),24),
             Net("Berg alley",P(640,850),28),
             Net("Anvil race",P(1380,850),30),
             Net("Cape race",P(1720,500),30),
-            Net("East mouth",P(1700,980),32)};
+            Net("East mouth",P(1700,980),32),
+            Net("Far ice",P(1780,600),32),
+            Net("Outer mouth",P(1860,920),32)};
         // The pollock keep out of the wind, so rods have fish to work beside every calm stretch.
         public Bank[] Banks {get;}={
             Rod("Pier head",Habitat.Cove,P(290,480)),Rod("Anvil lee",Habitat.Cove,P(540,430)),
             Rod("South channel",Habitat.Channel,P(740,280)),Rod("Stillwater",Habitat.Cove,P(985,190)),
-            Rod("Cape lee",Habitat.Headland,P(1240,360)),Rod("West bay",Habitat.Cove,P(300,830))};
-        const int RodFish=24; // Fish in each rod school on a new day.
+            Rod("Cape lee",Habitat.Headland,P(1240,360)),Rod("West bay",Habitat.Cove,P(300,830)),
+            // These lie in the wind. Long trips, for full schools of larger fish.
+            Rod("Berg water",Habitat.Channel,P(1120,930)),Rod("Strait end",Habitat.Channel,P(1480,900)),
+            Rod("Far hole",Habitat.Offshore,P(1850,800)),Rod("North mouth",Habitat.Offshore,P(1840,1040))};
 
         // Only the map's edges. The shores and bergs have collision shapes.
         public float Bare(V p)
@@ -197,7 +203,7 @@ namespace Minnow
                 var s=groups[i]=new Population.School{Id=i,phase=(float)dice.NextDouble()*6.28f,cruise=.006f+.004f*(float)dice.NextDouble()};
                 if(m<rods)
                 {
-                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;s.Start(RodFish,m==0?RodFish:RodFish*2/3);
+                    s.Home=m;s.den=Banks[m].Point;s.range=16;s.Radius=7;s.CoreDepth=8;s.Species=rod;ChartedWater.Stock(s,m==0);
                 }
                 else if(h<herring)
                 {

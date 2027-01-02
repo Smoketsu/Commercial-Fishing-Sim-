@@ -152,7 +152,14 @@ namespace Minnow
             new Bank("West lip",Habitat.Headland,P(1478,1020).X,P(1478,1020).Z,40),
             new Bank("Quay reach",Habitat.Cove,P(290,500).X,P(290,500).Z,30),
             new Bank("Middle sound",Habitat.Channel,P(460,650).X,P(460,650).Z,30),
-            new Bank("Pair approach",Habitat.Channel,P(650,640).X,P(650,640).Z,30)};
+            new Bank("Pair approach",Habitat.Channel,P(650,640).X,P(650,640).Z,30),
+            // Mackerel again. Only the practice's own school, on the first bank, and these five are for rods.
+            new Bank("Bell lane",Habitat.Channel,P(500,1020).X,P(500,1020).Z,30),
+            new Bank("Rib inside",Habitat.Channel,P(1180,720).X,P(1180,720).Z,30),
+            new Bank("North run",Habitat.Channel,P(1160,1200).X,P(1160,1200).Z,30),
+            new Bank("South edge",Habitat.Offshore,P(1640,850).X,P(1640,850).Z,30),
+            new Bank("North edge",Habitat.Offshore,P(1820,1260).X,P(1820,1260).Z,30)};
+        const int Rods=6; // Place in Banks of the first of those five.
         public BottomGround[] Bottom {get;}={};
         public HerringGround[] Herring {get;}={
             new HerringGround("Outer rib",P(1675,1000).X,P(1675,1000).Z,32),
@@ -160,7 +167,9 @@ namespace Minnow
             // Closer to the quay, so a short day still has fish. Not in the practice.
             new HerringGround("Quay reach",P(290,500).X,P(290,500).Z,32),
             new HerringGround("Middle sound",P(460,650).X,P(460,650).Z,32),
-            new HerringGround("Pair approach",P(650,640).X,P(650,640).Z,32)};
+            new HerringGround("Pair approach",P(650,640).X,P(650,640).Z,32),
+            new HerringGround("Middle lip",P(1270,900).X,P(1270,900).Z,32),
+            new HerringGround("Outer edge",P(1860,1130).X,P(1860,1130).Z,32)};
         // Rods only ever land mackerel, so the herring here are for nets.
         public Population Open(int seed)
         {
@@ -172,6 +181,15 @@ namespace Minnow
             {
                 var s=schools[i]=new Population.School{Id=i,Home=1,Radius=10,Species=Ribbon,phase=seed%628*.01f+i*2.1f,cruise=.01f,CoreDepth=8.2f};
                 s.Start(Herring[Far+i-first].Stock,Herring[Far+i-first].Stock);
+            }
+            int lines=schools.Length;               // Number of the first mackerel school after the herring.
+            Array.Resize(ref schools,lines+Banks.Length-Rods);
+            for(int i=lines;i<schools.Length;i++)
+            {
+                int bank=Rods+i-lines;              // Its place in Banks.
+                var s=schools[i]=new Population.School{Id=i,Home=bank,Radius=7,Species=StockKind.Mackerel,phase=seed%628*.01f+i*2.1f,cruise=.01f,CoreDepth=8.2f,
+                    den=Banks[bank].Point,range=16};
+                ChartedWater.Stock(s,false);s.Center=Position(s,0);
             }
             var sea=new Population(seed,this,schools);
             foreach(var s in sea.Groups)s.netOnly=s.Species==Ribbon;
