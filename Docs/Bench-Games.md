@@ -6,7 +6,7 @@ Each of the three benches on the [Blue Heron](BlueHeron-Working-Boat.md) has a s
 
 *The boat's real models with the games drawn over them, rendered outside Unity. Colours and light differ in the game.*
 
-**Status:** the rules are checked without Unity, and the code compiles against Unity's own engine modules. Nobody has seen it in Unity or played it yet. Everyone aboard needs the same build. Saves and prices don't change, and Sea Trial need not be generated again.
+**Status:** the rules are checked without Unity, and the code compiles against Unity's own engine modules. It ran in Unity with version 53 and scripted players. Nobody has played it by hand yet, and one fish per box is newer than that run. Everyone aboard needs the same build. Saves and prices don't change, and Sea Trial need not be generated again.
 
 ## How to play
 
@@ -26,7 +26,7 @@ All three use the left mouse button and the look, like [sorting shrimp](Shrimp.m
 - A box that somebody puts back on the ice bench stays iced. A half iced one keeps its ice while another box is in front of it.
 - Several people can work at one bench. Only the knife is for one at a time.
 - The [hired deckhand](Deckhand.md) plays all three.
-- A script that never misses takes 3.3 seconds to sort a box, 5.4 to gut it and 1.6 to ice it. The speed is the script's own, so it says nothing about how long people take.
+- A script that never misses takes 3.3 seconds to sort a box, 1.5 to gut it and 1.6 to ice it. Testers in Unity took about 11 to sort, 6 for each fish they gutted and 3 to ice.
 
 The one-player lesson for the ring net teaches all three.
 
