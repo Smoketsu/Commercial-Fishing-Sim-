@@ -12,6 +12,7 @@ namespace Minnow.Heron
             "Guardrails","02_Rescue","04_Mast","Rigging","Handling_rig","06_Net_gear","Winch_HPU", // The last two with the levers that HeronControls has.
             "13_Bridge_base","03_Bridge_roof","Bridge_joinery","14_Steps",                           // Wheelhouse. Its glass stays.
             "09_Lower_shell","15_Overhead","liner","10_Engine","Diesel_services","11_Hold",          // Engine room and fish hold. The chute in it stays.
+            "12_Deck_marks","safeties",                                                             // Raised arrows, hatch frames and hold drains. HeronHullSigns has the paint.
         };
         public static bool Gone(string name)=>System.Array.IndexOf(gone,name)>=0;
         // Bundle part, then the two corners of a box. Triangles of that part wholly inside it are left out.
@@ -22,7 +23,16 @@ namespace Minnow.Heron
             ("Deck_outfit",new Vector3(-3.03f,.033f,4.42f),new Vector3(-1.7f,1.45f,8.95f)),          // The line's rails, signs and spray pipes.
             ("Deck_outfit",new Vector3(-3.15f,.1f,4.42f),new Vector3(-2.7f,.5f,8.95f)),              // Boxes under the line.
             ("shaft",new Vector3(-2.1f,.88f,7.82f),new Vector3(-1.57f,.94f,8.52f)),                  // The line's tray.
-            ("safeties",new Vector3(-2.2f,-2.4f,7),new Vector3(2.2f,-2.3f,12)),                      // Drains in the hold's floor.
+            ("Deck_outfit",new Vector3(1.18f,.02f,2.97f),new Vector3(1.96f,.09f,3.93f)),             // Corners of the deck hatch's old frame.
+            // Raised hazard stripes of the fish lift. Each box ends just inside the dark strip behind them, so that the strip stays. HeronLiftSigns and HeronGateSigns paint them.
+            ("shaft",new Vector3(.88f,.75f,8.325f),new Vector3(.9f,.81f,9.015f)),                    // Front of the deck's tray.
+            ("shaft",new Vector3(.88f,-1.58f,8.325f),new Vector3(.9f,-1.52f,9.015f)),                // Front of the hold's tray.
+            ("shaft",new Vector3(1.15f,1.4f,8.2f),new Vector3(1.17f,1.48f,9.14f)),                   // Over the opening on deck.
+            ("shaft",new Vector3(1.15f,-.46f,8.2f),new Vector3(1.17f,-.38f,9.14f)),                  // Over the opening in the hold.
+            ("shaft",new Vector3(1.05f,-1.25f,9.05f),new Vector3(1.07f,-1.2f,9.184f)),               // Under the brake lever.
+            ("gate0",new Vector3(1.22f,.97f,8.315f),new Vector3(1.24f,1.05f,9.025f)),
+            ("gate1",new Vector3(1.22f,-1.35f,8.315f),new Vector3(1.24f,-1.28f,9.025f)),
+            ("Steel_Drum",new Vector3(1.12f,-1.772f,8.76f),new Vector3(1.1288f,-1.762f,8.853f)),     // Yellow line on the brake drum.
             ("Safety",new Vector3(-1.4f,-2.4f,6.7f),new Vector3(-1,-1.6f,7.1f)),                     // The hold's extinguisher.
         };
         // Bundle parts that a detailed model replaces, and the flat boxes of what stays of them. HeronHelm has blank faces 5 mm behind
@@ -82,8 +92,9 @@ namespace Minnow.Heron
                 var copy=add(name,deck,new Vector3(x,y,z),yaw);
                 if(copy&&size!=1)copy.localScale*=size;
             }
-            foreach(string name in new[]{"HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm"})
+            foreach(string name in new[]{"HeronHull","HeronHullSigns","HeronHold","HeronEngine","HeronSigns","HeronLiftSigns","HeronRails","HeronRescue","HeronMast","HeronGantry","HeronNetGear","HeronWinchPower","HeronWheelhouse","HeronHelm"})
                 Put(name,0,0,0);                                 // Modelled in the ship's own axes.
+            foreach(string gate in new[]{"gate0","gate1"})add("HeronGateSigns",deck.Find(gate),Vector3.zero,0); // They move with the lift's two gates.
             Put("HeronLine",-2.4f,0,6.67f);
             Put("HeronCanopy",-2.1f,0,7.32f);
             Put("HeronControls",-.49f,0,1.15f);
