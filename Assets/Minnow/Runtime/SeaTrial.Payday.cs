@@ -274,7 +274,7 @@ namespace Minnow
                     if(order.Seat>=0 && order.Seat<Enum.GetValues(typeof(Installation)).Length)
                         company.PurchaseFit(sender,rev,order.Trip,(Installation)order.Seat,order.A,FitsTrial);
                     break;
-                case PortAction.Reroll:company.Reroll(sender,rev,order.Trip,order.A);break;
+                case PortAction.Reroll:company.Reroll(sender,rev,order.A);break;
                 case PortAction.Rail:
                     if(company.Book.Stage==TripStage.Sailing || company.Book.Seat(sender)!=company.Book.Captain || OwnGear(company.Book) ||
                         (TwoBoats(company.Book)?order.Seat!=(int)RailKit.None && order.Seat!=(int)RailKit.Drum:
@@ -318,7 +318,7 @@ namespace Minnow
             if(board!=null && board.Lines!=next.Lines) saleHeld=0;
             if(board==null || board.Last?.Day!=next.Last?.Day || board.Stage!=next.Stage) ResetDesk();
             board=next;
-            Expect(board.Contract.Region);foreach(var offer in board.Offers())Expect(offer.Region);
+            Expect(board.Contract.Region);foreach(var offer in Offered(board))Expect(offer.Region);
             // Host and guests change boats on the same report, so both see her at the dock as soon as she is bought.
             FitBoat(BoatFor(board,board.Rail));
             Region.Use(Waters(board));

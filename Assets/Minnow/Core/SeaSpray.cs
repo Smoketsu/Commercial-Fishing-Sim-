@@ -4,7 +4,7 @@ using V=System.Numerics.Vector3;
 
 namespace Minnow
 {
-    // Spray that the wind tears off the sea: none in the harbor and close to land, a lot in open water. Only for the eyes and ears. It moves no
+    // Spray that the wind tears off the sea: none in the harbor and close to land unless it storms, a lot in open water. Only for the eyes and ears. It moves no
     // boat, freezes on nothing and is never sent. Runtime/HullContact.cs draws it. Guide: Docs/Sea-Spray.md.
     public sealed class SeaSpray
     {

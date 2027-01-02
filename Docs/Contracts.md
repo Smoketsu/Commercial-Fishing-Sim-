@@ -48,14 +48,15 @@ Jobs the crew has seen least often on this desk come first, so paying brings oth
 | Name | Where | What it means |
 | --- | --- | --- |
 | `Reroll` | Commercial.cs | Number 255 in place of an item, so the fee is saved like an order of gear. It is not in the list of gear, and no shop shows it. `Purchase.Reroll` is true for such an order |
-| `RerollStep` | Commercial.cs | $100: the first price, and how much each further one adds. Change the price here. Older saves still open, because each one keeps what was paid |
+| `RerollStep` | Commercial.cs | $100: the first price, and how much each further one adds. Change the price here. Saves are checked against it, as they are against the price of gear. So once players have this button, a change must also let `ValidateRerolls` take the old price |
 | `MostRerolls` | Commercial.cs | 240 in a whole career, because the save counts all orders in one byte. After that the button is gray |
 | `RerollPrice(day)` | Commercial.cs | The next price. `day`: days fished when the last contract was cleared |
 | `RerollCost`, `CanReroll` | Payday.cs | The price now, 0 when there is nothing to replace, and whether the button works |
-| `Reroll(actor, revision, generation, quoted)` | Commercial.cs | The host's check. `actor`: who asked, who must be the captain. `revision`, `generation`: the books they saw. `quoted`: the price they saw, in dollars |
-| `PortAction.Reroll` | Payday.cs | The order a guest sends when they are captain. `A` is the price, `Trip` the generation |
+| `Reroll(actor, revision, quoted)` | Commercial.cs | The host's check. `actor`: who asked, who must be the captain. `revision`: the books they saw. `quoted`: the price they saw, in dollars |
+| `Offered(b)`, `offered`, `offeredTo` | SeaTrial.Jobs.cs | The offers the desk draws, kept until the next report instead of worked out several times a frame. `b`, `offeredTo`: the books they are for |
+| `PortAction.Reroll` | Payday.cs | The order a guest sends when they are captain. `A` is the price |
 | `seen` | Contracts.cs | Offers of this contract that were paid to be replaced. `past` is how many, and mixes up the shuffle. `Shown` counts how many of them were the same fish in the same region |
-| `desk` | PortCodec.Commercial.cs | While a save is checked: whether the offers were on the desk after that day. A fee is only allowed then |
+| `ValidateRerolls`, `fees`, `desks` | PortCodec.Commercial.cs | Checks the fees of a save, and of the books a guest gets. `fees`: all of them, at most 240. `desks`: the days on which offers lay on the desk, because a fee is only allowed then |
 
 Some offers need gear the company does not own yet. The captain buys it first and signs then. The host refuses the signature until the gear is there.
 
@@ -205,9 +206,10 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | `Contract.Strict` | Contracts.cs | True when only the contract's own fish counts toward the quota. False for contract one and for contracts signed before this rule |
 | `CatchPlan.Day` | Contracts.cs | Dollars one good day brings in the plan's own fish at fresh prices |
 | `Receipt.Other`, `Credit` | Payday.cs | Dollars of a day's sale from other fish, 0 where every sale counts, and the dollars that count toward the quota |
-| `Receipt.Sort(fish,rods)` | Payday.cs | Works out `Other` at the sale. `fish`: what the contract asks for. `rods`: cents that the rod fish of that kind are worth. `all`, `sold`: cents and dollars of all rod fish |
-| `CatchHold.Worth(kind)`, `InTub(sort)` | FirstFish.cs | Cents that the rod fish of one kind aboard bring, and those of one sort in the tub |
-| `CatchHold.schools` | FirstFish.cs | What the mackerel and the pollock in the latched boxes brought, 16 bits each, in half dollars. Needed because a latched box keeps only its worth. After a theft by pelicans each kind loses the same share |
+| `Receipt.Sort(fish,hold)` | Payday.cs | Works out `Other` at the sale. `fish`: what the contract asks for. `hold`: the rod fish that were sold. Every box, and the tub, is rounded to whole dollars by itself, as in `Gross`, so fish in one box never change what another counts |
+| `CatchHold.Worth(kind,i)`, `InTub(sort)` | FirstFish.cs | Cents that the rod fish of one kind bring in latched box `i`, or in the tub with `i` equal to `Slots`, and those of one sort in the tub |
+| `CatchHold.batches`, `mackerel`, `pollock` | FirstFish.cs | What each latched box brings with all its fish, with its mackerel and with its pollock: six amounts of ten bits, in half dollars. A pelican's theft only touches the box it comes from. With several kinds in that box each loses its share, rounded down to half a dollar |
+| `CatchHold.StoredCents`, `Cents(amounts,i)`, `With(amounts,i,cents)` | FirstFish.cs | The worth of all latched boxes, worked out from `batches`. Reads amount `i` of one of the three fields, and returns the field with a new amount |
 | `CFYD`, `CFYZ`, `strict` | PortCodec.Commercial.cs, PortCodec.cs | Marks of saves and reports that hold `Strict` and `Other`: an ordinary company past contract one, and a test company. `strict`: whether the file being read has one |
 | `TestFill(pollock)` | TestCompany.cs | The test menu and the scripted campaign fill the chest with mackerel, or with pollock for a pollock job |
 | `LooseSave`, `AnyFish` | ContractScenarios.cs, CareerScenarios.cs | A save of version 49 in the middle of a herring job, and the helper that gives a job the old rule in checks about money and days |

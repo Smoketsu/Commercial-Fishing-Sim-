@@ -161,13 +161,13 @@ namespace Minnow
             next.Trade.purchases.Add(new Purchase(t.Archived+b.Days.Count,b.Captain,generation+1,item,quoted));
             return Commit(next);
         }
-        // The captain pays for three new offers while the next contract is unsigned. generation: the books they saw. quoted: the price they saw, dollars.
-        public bool Reroll(ulong actor,int revision,int generation,int quoted)
+        // The captain pays for three new offers while the next contract is unsigned. revision: the books they saw. quoted: the price they saw, dollars.
+        public bool Reroll(ulong actor,int revision,int quoted)
         {
             var b=Book;
-            if(!Captain(actor,revision) || generation!=b.Generation || !b.CanReroll || quoted!=b.RerollCost)return false;
+            if(!Captain(actor,revision) || !b.CanReroll || quoted!=b.RerollCost)return false;
             var next=PortCodec.Copy(b);
-            next.Trade.purchases.Add(new Purchase(b.Trade.Archived+b.Days.Count,b.Captain,generation+1,Commercial.Reroll,quoted));
+            next.Trade.purchases.Add(new Purchase(b.Trade.Archived+b.Days.Count,b.Captain,b.Generation+1,Commercial.Reroll,quoted));
             return Commit(next);
         }
         // For test builds: writes a new save that has just cleared its first contract, so the shop is open.

@@ -129,7 +129,7 @@ namespace Minnow
             void Try(float y){if(y<=limit && y>best)best=y;}
             V q=p-Harbor.Berth;                           // From the berth.
             if(q.X>=-16.5f && q.X<=QuayEdge && MathF.Abs(q.Z)<=17)Try(Top);
-            Try(LanternRow.Floor(q));
+            Try(LanternRow.Floor(q,limit));
             if(q.X>=-11.55f && q.X<=GangwayEnd(Deck.Boat) && q.Z>=GangwayAft && q.Z<=GangwayFore)Try(Landing);
             if(show && q.X>=ShowLeft && q.X<=ShowRight && q.Z>=ShowAft && q.Z<=ShowFore)Try(Landing);
             Aboard(hull,Deck.Boat);

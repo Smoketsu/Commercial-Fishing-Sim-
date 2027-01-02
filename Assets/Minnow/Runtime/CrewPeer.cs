@@ -339,8 +339,8 @@ namespace Minnow
             if(IsServer && info.Receive.SenderClientId==OwnerClientId)
                 SeaTrial.Active.SafetyRequest(Key,action,revision,epoch);
         }
-        // Beer, cigarettes and dice. act: what they asked for. target: the other player of a bet, else 0. value: the stake in
-        // dollars, or the number of the offer they accept. epoch: trial the player sees.
+        // Beer, cigarettes and dice. act: what they asked for. target: the other player of a bet, else 0. value: dollars, the
+        // stake or the price of a round on their screen, or the number of the offer they accept. epoch: trial the player sees.
         [Rpc(SendTo.Server,RequireOwnership=true)]
         public void ViceOrderRpc(ViceAct act,ulong target,int value,int epoch,RpcParams info=default)
         {

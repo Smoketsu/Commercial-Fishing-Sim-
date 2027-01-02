@@ -83,7 +83,12 @@ namespace Minnow
                 ("Hands up    /    Grip gloves","Hands up|Grip gloves"),("A strong squall","A strong squall"),("LINE   Link lost","LINE   Link lost"),("",""),(null,"")})
                 Check(Show(PromptLine.Read(text))==want,text+" gave "+Show(PromptLine.Read(text)));
             Check(Show(PromptLine.Middle("Full    E  Take wheel     Hold E  Grab Mate 1    RMB  Shove"))=="Full|[E] Take wheel|Hold [E] Grab Mate 1","two actions at most");
+            Check(Show(PromptLine.Middle(Watch.Steering))=="[W][A][S][D] Engine and steering|Hold [H] Horn|[E] Leave","the lesson at the wheel lost an action");
             Check(PromptLine.HasKeys(PromptLine.Read("Wait    G  Put down")) && !PromptLine.HasKeys(PromptLine.Read("Heat 40% / Normal")),"which lines have keys");
+            // An action counts as offered only if it is one of the two that are drawn, on that key.
+            string chest="E  Add ice to this batch     R  Close ice chest",ice="Add ice to this batch"; // The prompt at the open chest, and its first action.
+            Check(PromptLine.Offers(chest,"E",ice) && PromptLine.Offers(chest,"R","Close ice chest") && !PromptLine.Offers(chest,"R",ice) && !PromptLine.Offers("Hold H  Sell","E",ice) &&
+                !PromptLine.Offers("LMB  Cast     G  Put down     "+chest,"E",ice) && !PromptLine.Offers(null,"E",ice),"what the prompt offers");
             // E stands in for the first key that may move, but only while nothing else in the prompt is on E.
             foreach(var (text,want,lent) in new[]{("R  Take rod 3","E  Take rod 3","R"),("LMB  Cast     B  Bait (Strip)","LMB  Cast     E  Bait (Strip)","B"),("Hold N  Scan ahead","Hold E  Scan ahead","N"),
                 ("P  Start pump     T  Take patch","E  Start pump     T  Take patch","P"),("T  Take patch     P  Stop pump","E  Take patch     P  Stop pump","T"),("     F  Take tote","     E  Take tote","F"),

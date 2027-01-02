@@ -34,7 +34,7 @@ The host decides everything in [Vices.cs](../Assets/Minnow/Core/Vices.cs) and se
 | `Habit` | One player's `Id`, `Cash` in the wallet, `Beers` felt, and ticks left of `Beer` and `Smoke`. The rest of it belongs to [Lantern Row](Lantern-Row.md) |
 | `Dice` | The game: `From` and `To` players, `Stake`, offer `Number`, ticks `Left`, and the dice `A` to `D` |
 | `Watch.ViceChange` | Rises when guests must hear something at once |
-| `Payday.Wager` | The only place that moves bet money |
+| `Payday.Wager` | Moves the money of a dice game. The casino uses `Payday.Purse` |
 
 `ViceView` draws the detailed models `BeerCan`, `Cigarette`, `DieBone` and `DieRed`, or plain shapes of the same size in a scene generated before them. The cigarette's `Ember` part glows through [CigaretteEmber.shader](../Assets/Minnow/Resources/Vices/CigaretteEmber.shader), whose `_Coal` is the model's colour sheet. `CrewFigure.Drink` puts a crew mate's can in the glove, half as large again so that it shows. The smoke is one soft thread per smoker, drawn by [CigaretteSmoke.shader](../Assets/Minnow/Resources/Vices/CigaretteSmoke.shader). Its `_FoamLight` is `HullContact.SmokeLight`, the light on white water with the day's skylight also at night, because thin smoke would vanish otherwise. `NightSmoke` (0.15) is the share of it that `ShowVices` keeps at night, and `LampSmoke` (0.5) the share under the lit squid lamps, where the deck is bright. The ember glows by itself and stays as bright, and `_Place` is the crew place, which gives each smoker different curls.
 

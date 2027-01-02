@@ -54,6 +54,8 @@ Saves are elsewhere on the PC and are not touched. Files a player added to the g
 
 **If the power fails during the swap:** the plan is still on the disk, and each step can be seen there as done or not. If the game still starts, it goes on with the swap by itself. If not, open **Repair Minnow.cmd** beside `Minnow.exe`. It is only there while a swap is open.
 
+**In OneDrive**, Windows PowerShell shows ordinary folders in a way the script cannot tell from a link. It follows only folders it is sure of, and leaves the note `rest` in `MinnowUpdate` when there was anything else. The game then checks that folder itself when it starts: it gets the signed list of that version, moves every file that is not in it to `Your files`, and only then deletes the folder. Without internet the folder stays until the next start. If the list does not exist, everything in the folder goes to `Your files`. The same check runs after an update that a version up to 49 carried out.
+
 Later versions must still understand the plan as it is written today, because a new version can have to finish the plan of the one before it.
 
 The name `Repair Minnow.cmd` in the game's folder belongs to the updater. A file of your own with that name is deleted.
@@ -71,7 +73,7 @@ The update needs as much free space as the game takes, for a while.
 
 ### When Windows refuses
 
-- **"Access to the path ...\MinnowUpdate\new is denied"**, up to version 49: the folder left by the last update is marked read-only, which OneDrive can do. Moving the game does not help, because the mark moves along. Close the game, delete `MinnowUpdate` beside `Minnow.exe`, and start the game again. Later versions clear the mark themselves. If they still can't delete it, they say the same in words.
+- **"Access to the path ...\MinnowUpdate\new is denied"**, up to version 49: the folder left by the last update is marked read-only, which OneDrive can do. Moving the game does not help, because the mark moves along. Close the game. Look into `old` and `new` in `MinnowUpdate` and take out anything you put into the game's folder yourself, such as a mod. Those versions could miss such files in a OneDrive folder. Then delete `MinnowUpdate` and start the game again. Later versions clear the mark themselves.
 - **Never delete `MinnowUpdate` while `Repair Minnow.cmd` is beside `Minnow.exe`.** Then a swap is open, and that folder can hold the only copy of some files.
 - A place outside OneDrive, such as Downloads, is better for the game. Desktop and Documents are often in OneDrive, and Windows can protect them against unknown programs.
 
@@ -144,9 +146,12 @@ Nothing here needs a published version except points 5 to 9.
 | `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
 | `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
 | `Clear`, `Free` | same | Like `Remove` for one in the work folder, which may stay if it is empty. Take the read-only mark off a `path`, whose attributes are `marks` |
+| `Rescue` | same | What the paragraph on OneDrive above describes. `note`: the file `rest`. `place`: the folder it names. `files`: what lies there. `names`: the game's files in that version, `number`. `data`: that version's data folder. `spare`: where the player's files go. `inside`, `to`: a file's path in `place`, and its new one |
+| `Published` | same | The signed list of version `number` |
+| `RtlSetProcessPlaceholderCompatibilityMode` | same | A Windows function. With `mode` 1, OneDrive folders look ordinary to the game |
 | `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
 | `Set-Rest`, `$rest` | in `Swap` | Notes in the file `rest` that the swap or the undo is finished and checked. From then on only the player's files are saved: from `old` after a swap, from `new` after an undo |
-| `Test-Link` | in `Swap` | Whether a path is a real link, which an ordinary folder in OneDrive is not |
+| `Test-Plain`, `Test-Link`, `$script:unsure` | in `Swap` | Whether a folder is an ordinary one, whether it is a real link, and true once there was one that is neither for certain |
 | `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |

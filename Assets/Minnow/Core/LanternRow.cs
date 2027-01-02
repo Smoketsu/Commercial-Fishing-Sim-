@@ -78,9 +78,10 @@ namespace Minnow
         // North to south along the outer edge: the posts that carry the strings of lamps.
         public static float[] Lanterns=>new[]{-20.5f,-26.9f,-33.3f,-39.7f,-46.1f};
 
-        // Height of the boards under q, or minus infinity past their edge. q: metres from the berth.
-        public static float Floor(V q)=>
-            q.X>=Front && q.X<=PorchEdge && MathF.Abs(q.Z-Pearl.Z)<=3.64f?PorchTop:On(q)?Quayside.Top:float.NegativeInfinity;
+        // Height of the boards under q, or minus infinity past their edge. q: metres from the berth. limit: nothing higher counts. The pier goes on
+        // under the porch, for feet that come in over its edge too low to land on it. The next tick they step up.
+        public static float Floor(V q,float limit)=>
+            PorchTop<=limit && q.X>=Front && q.X<=PorchEdge && MathF.Abs(q.Z-Pearl.Z)<=3.64f?PorchTop:On(q)?Quayside.Top:float.NegativeInfinity;
         // On the pier, or on the boards that join it to the quay.
         public static bool On(V q)=>q.X>=Back && q.X<=Edge && q.Z>=South && q.Z<=-17 || q.X>=Edge && q.X<=Link && q.Z>=LinkSouth && q.Z<=-17;
         // Inside the bar's four walls, for a round of drinks.
@@ -121,19 +122,27 @@ namespace Minnow
             int i=id==0?-1:Find(id);
             return i>=0 && Crew[i].Mode==Mode.Ashore && Idle(i) && Habits[i].Away==0 && Quayside.Near(Crew[i].Pos)==stop?i:-1;
         }
+        Action owed;                                       // What a payment brings, while its save has not gone through yet. Otherwise null.
+        // Does deed, what a payment just made brings. After a failed save it waits for the retry, so nobody sees a result that the host could
+        // still undo by leaving. Play is frozen until then, so there is never a second one. Always true.
+        bool Once(Payday bank,Action deed)
+        {
+            if(bank!=null && bank.Frozen)owed=deed;else deed();
+            return true;
+        }
         // Could drink a beer now: hands empty of a can, and not cut off.
         bool Thirsty(int i){Know(i);return !Habits[i].Can && Habits[i].Beers<Vices.Limit;}
         public bool BuyPint(ulong id,Payday bank)
         {
             int i=At(id,Stop.Bar);
-            return i>=0 && Thirsty(i) && bank!=null && bank.Purse(id,LanternRow.Pint,0) && Drink(id);
+            return i>=0 && Thirsty(i) && bank!=null && bank.Purse(id,LanternRow.Pint,0) && Once(bank,()=>Drink(id));
         }
         // The house special: as drunk as anyone gets ashore, at once.
         public bool BuyBilge(ulong id,Payday bank)
         {
             int i=At(id,Stop.Bar);
-            if(i<0 || !Thirsty(i) || bank==null || !bank.Purse(id,LanternRow.Bilge,0) || !Drink(id))return false;
-            Habits[i].Beers=Vices.Limit;return true;
+            return i>=0 && Thirsty(i) && bank!=null && bank.Purse(id,LanternRow.Bilge,0) &&
+                Once(bank,()=>{if(Drink(id))Habits[Find(id)].Beers=Vices.Limit;});
         }
         // Who in the bar would get a pint if id bought a round, one bit for each place. 0 when id cannot buy one.
         public int Round(ulong id)
@@ -144,13 +153,13 @@ namespace Minnow
                     if(Crew[i].Id!=0 && Crew[i].Mode==Mode.Ashore && Idle(i) && Thirsty(i) && LanternRow.InBar(Crew[i].Pos-Harbor.Berth))who|=1<<i;
             return who;
         }
-        public bool BuyRound(ulong id,Payday bank)
+        // price: the dollars the buyer was shown. Refused when the crew in the bar has changed since and the round costs something else.
+        public bool BuyRound(ulong id,int price,Payday bank)
         {
             int who=Round(id),heads=0;                     // heads: pints to pay for.
             for(int i=0;i<6;i++)heads+=who>>i&1;
-            if(heads==0 || bank==null || !bank.Purse(id,heads*LanternRow.Pint,0))return false;
-            for(int i=0;i<6;i++)if((who>>i&1)!=0)Drink(Crew[i].Id);
-            return true;
+            if(heads==0 || price!=heads*LanternRow.Pint || bank==null || !bank.Purse(id,price,0))return false;
+            return Once(bank,()=>{for(int i=0;i<6;i++)if((who>>i&1)!=0)Drink(Crew[i].Id);});
         }
         // One game at the casino. act: the reels or a colour. stake: one of LanternRow.Stakes.
         public bool Gamble(ulong id,ViceAct act,int stake,Payday bank,Random luck)
@@ -169,19 +178,27 @@ namespace Minnow
             }
             else return false;
             if(!bank.Purse(id,stake,pays*stake))return false;
-            ref var h=ref Habits[i];
-            h.Game=act;h.A=a;h.B=b;h.C=c;h.Stake=stake;h.Won=pays*stake;h.Busy=LanternRow.Spin;
-            ViceChange++;return true;
+            return Once(bank,()=>
+            {
+                i=Find(id);if(i<0)return;                  // They left before the save went through. It is booked all the same.
+                Know(i);ref var h=ref Habits[i];
+                h.Game=act;h.A=a;h.B=b;h.C=c;h.Stake=stake;h.Won=pays*stake;h.Busy=LanternRow.Spin;
+                ViceChange++;
+            });
         }
         // An evening at Madam Pearl's. They go in, the door shuts, and they come out sober.
         public bool CallOnPearl(ulong id,Payday bank)
         {
             int i=At(id,Stop.Pearl);
             if(i<0 || bank==null || !bank.Purse(id,LanternRow.Evening,0))return false;
-            Know(i);ref var h=ref Habits[i];
-            h.Away=LanternRow.Visit;h.Beers=0;h.Beer=h.Smoke=0;h.Visits++;
-            Quayside.Place(ref Crew[i],LanternRow.Parlour);
-            ViceChange++;return true;
+            return Once(bank,()=>
+            {
+                i=Find(id);if(i<0)return;
+                Know(i);ref var h=ref Habits[i];
+                h.Away=LanternRow.Visit;h.Beers=0;h.Beer=h.Smoke=0;h.Visits++;
+                Quayside.Place(ref Crew[i],LanternRow.Parlour);
+                ViceChange++;
+            });
         }
         // Once a tick for each place, from StepVices.
         void StepRow(int i)
@@ -204,7 +221,7 @@ namespace Minnow
             if(won<0 || !CanWager(peer,price) || WalletOf(peer)-price>int.MaxValue-won)return false;
             var next=PortCodec.Copy(Book);                 // The book that takes the change.
             next.Members[next.Seat(peer)].Wallet+=won-price;
-            return Commit(next,true) || Frozen;            // A failed save freezes play until the retry, which still books this, so it counts.
+            return Commit(next,true) || Frozen;            // A failed save freezes play until the retry, which still books this, so it counts. Watch.Once keeps the result back.
         }
     }
 }
