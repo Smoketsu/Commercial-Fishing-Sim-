@@ -57,7 +57,7 @@ static class LoopBench
                 }
                 var saved=PortCodec.Load(path);
                 Need(saved.Stage==TripStage.Cleared && saved.Days.Count==3 && saved.Banked==1800 &&
-                    saved.Cash==2000-size*125 && saved.Target==Harbor.Target(size),"Accounts");
+                    saved.Cash==2000-size*125 && saved.Target==Harbor.Target(size,Prices.First),"Accounts");
                 for(int i=0;i<size;i++)
                 {
                     var a=saved.Members[i];int job=(int)Training.Jobs[i%3];
