@@ -240,14 +240,15 @@ Add a number at the end of `ThreatKind`, and a `ThreatRule` to the regions the d
 | Longline kit, halibut | 300 | Two at $175, less a little for the days that bring one |
 | Gillnet, cod | 500 | One scripted person lands $120 to $1,140 a day, and $420 on average on the poorest ground |
 | Gillnet, pollock | 500 | The rods' number. The net alone lands $0 to $384 a day, and four rods stay in reach |
-| Blue Heron, mackerel or pollock | 4,000 | Two thirds of what seven hauls bring |
-| Blue Heron, herring | 5,500 | The same |
-| Blue Heron, salmon | 6,500 | A little under that |
+| Blue Heron, mackerel | 3,400 | What two scripted players sell in a day, with the time people need at the benches. See [The bench games](Prices.md#the-blue-herons-bench-games) |
+| Blue Heron, pollock | 3,200 | The same, less for the far ground |
+| Blue Heron, herring | 4,000 | The same |
+| Blue Heron, salmon | 3,000 | The same, $2,500 in a region with a share of 85% |
 | Northbound, Jonah crab | 10,000 | Five baskets at $2,080. Two scripted players land six or seven |
 | Northbound, king crab | 16,000 | Three baskets at $5,440. They land three or four |
 | Blue Heron, shrimp | 1,800 | One landing of 36 scoops |
 | Blue Heron dredge, scallops | 2,800 | One load of two beds |
-| Blue Heron poles, skipjack | 4,000 | The poorest of three scripted days is $4,460 |
+| Blue Heron poles, skipjack | 4,000 | The poorest of three scripted days is $4,020 |
 | Tuna rods and harpoon, tuna | 2,400 | One fish |
 | Jig lines at night, squid | 700 | Five of six boxes |
 

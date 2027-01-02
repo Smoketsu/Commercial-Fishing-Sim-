@@ -53,7 +53,7 @@ Tin Minnow with two rods fills up with 24 mackerel near and far, because there i
 | Gannet bank | 1,226 | 8 to 9 min | $850 |
 | Long water | 1,333 | 9 to 10 min | $880 |
 
-The Blue Heron never fills her hold of 96 boxes in a day, so time is what counts for her, and until fish paid by weight a far day brought her less. Now it brings about half as much again: $3,570 to $7,450 in Gull Inlet against $3,900 to $3,990 near the harbor. See [Near and far](Prices.md#near-and-far) for how that was measured.
+The Blue Heron never fills her hold of 96 boxes in a day, so time is what counts for her, and until fish paid by weight a far day brought her less. Now a far day brings about half as much again in Bell Bank and a fifth more in Needle Sound. In Gull Inlet it is about the same, since the games at the benches take time. See [Near and far](Prices.md#near-and-far) for how that was measured.
 
 - The farthest net ground, Outer edge in Bell Bank, takes the Blue Heron 12.9 of the day's 21 minutes out and home. A scripted helm reached every new net and longline ground and came home without touching anything.
 - Jobs still send the crew to one of the nearest good grounds, never only to the far ones. A few halibut jobs now name a new ground. No job names a cod or halibut ground more than 1,600 m out, such as Far hole in Ice Strait: sailing there and back and one longline take nearly the whole day. They stay on the map.
