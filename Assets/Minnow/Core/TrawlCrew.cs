@@ -66,7 +66,7 @@ namespace Minnow
                 else if(!t.Holds(seat) && lying>0 && Closest(t,self,lead,out at))want=Chore.Toss;
                 else {at=lead?Spot(-.3f,6.2f):Spot(2.6f,5);want=Chore.None;}
             }
-            if(DeckWalk.Range(self.Pos,at)>.2f && !(want==Chore.Toss && t.Nearest(hand.Pos)>=0))return legs.Step(seq,self,at);
+            if(DeckWalk.Range(self.Pos,at)>.2f && !(want==Chore.Toss && t.Nearest(hand.Pos,.05f)>=0))return legs.Step(seq,self,at);
             if(want!=Chore.None && wait==0 && w.Context(seat,alt)==want){job=want;wait=want==Chore.Toss?76:25;}
             return still;
         }

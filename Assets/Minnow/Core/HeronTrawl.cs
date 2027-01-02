@@ -157,10 +157,11 @@ namespace Minnow.Heron
             !Dredging && ScallopGround.Here?Job.FitDredge:Job.FitRing;
         // The net takes no more, because what lies in it and on deck is as much as there is room for.
         public bool Stuffed=>Bag+Loose.Count>=Heap;
-        // Slot of the loose fish nearest to p, or -1. p: feet in model metres.
-        public int Nearest(V p)
+        // Slot of the loose fish nearest to p, or -1. p: feet in model metres. less: metres less than the arm reaches.
+        // A guest knows a fish to the millimetre only, so a script that walks up to one comes closer than it has to.
+        public int Nearest(V p,float less=0)
         {
-            int best=-1;float near=throwReach*throwReach;
+            int best=-1;float near=(throwReach-less)*(throwReach-less);
             foreach(var f in Loose)
             {
                 float d=HeronDeck.Range(p,f.At.X,f.At.Y);

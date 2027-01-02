@@ -568,6 +568,12 @@ namespace Minnow
             t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(720);
             ClearDeck(t,2,true,out _);
             Work(t);
+            // A fish right at the end of the arm: the host may hold it to be out of reach, so the deckhand has to go closer instead of asking for ever.
+            var guest=new ShipPacket();guest.Read(ShipPacket.Write(t.Ship,1)); // What the deckhand's screen knows.
+            var hand=t.W.Crew[1];hand.Board(new V(.85f,0,2.43f-HeronHull.Mid));
+            guest.Plant.Trawl.Loose.Add(new DeckFish{At=new System.Numerics.Vector2(.85f,2.43f+.8995f)});
+            var step=new HeronCrew(false).Step(1,hand,guest,1,out var job,out _);
+            Check(guest.Plant.Trawl.Nearest(new V(.85f,0,2.43f))>=0 && step.Z==1 && job==Chore.None,"the deckhand walks up to a fish at the end of the arm");
         });
         // From the net, or a full sorting table, to a latched rack.
         // school: the one to ring. commit: puts the boxes in a company's books. Null only counts them.
