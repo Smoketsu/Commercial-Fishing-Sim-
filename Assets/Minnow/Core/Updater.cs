@@ -121,7 +121,7 @@ namespace Minnow
             {
                 if(!Owned(work))throw new IOException("It is not a folder of the updater");
                 if(!Lock())return true;                     // Another window is updating.
-                if(File.Exists(Path.Combine(work,"plan"))){Fail(CutShort,"The plan is still there");return false;}
+                if(There(Path.Combine(work,"plan"))){Fail(CutShort,"The plan is still there");return false;}
                 string undone=Path.Combine(work,"undone");  // The script leaves its reason here when it put everything back.
                 string why=File.Exists(undone)?File.ReadAllText(undone):null;
                 Rescue();
@@ -146,6 +146,12 @@ namespace Minnow
             try{RtlSetProcessPlaceholderCompatibilityMode(1);}
             catch(Exception e) when(e is DllNotFoundException || e is EntryPointNotFoundException){} // Not Windows, or one from before such folders.
         }
+        // Whether anything is there. Unlike File.Exists and Directory.Exists it does not say no when Windows refuses to tell. It throws then.
+        static bool There(string path)
+        {
+            try{File.GetAttributes(path);return true;}
+            catch(Exception e) when(e is FileNotFoundException || e is DirectoryNotFoundException){return false;}
+        }
         static bool Link(string path)=>(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0;
         // Deletes a folder. A link in it goes, but never what it leads to.
         static void Remove(string path)
@@ -166,27 +172,29 @@ namespace Minnow
         }
         // Saves the player's own files out of what the last swap put aside, before that is deleted. The script does it too and then deletes its note "rest".
         // The note is still there when the script could not tell what a folder is, and after every script up to version 49, which could miss files in OneDrive.
-        // Throws when it cannot tell either, and then nothing may be deleted.
+        // It says which folder that is, but both are checked, in case it was cut off. Throws when it cannot tell either, and then nothing may be deleted.
         void Rescue()
         {
             string note=Path.Combine(work,"rest");
-            if(!File.Exists(note))return;
-            string place=Path.Combine(work,File.ReadAllText(note)=="new"?"new":"old"); // After an undo the files are in "new".
-            if(Directory.Exists(place))
+            if(!There(note))return;
+            foreach(string place in new[]{Path.Combine(work,"old"),Path.Combine(work,"new")})
             {
+                if(!There(place))continue;
                 if(Link(place))throw new IOException(place+" is a link");
                 var files=Walk(place).ToList();
-                var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase); // The game's files in that version. Empty when that is not known, and then everything is kept.
-                string data=Directory.GetDirectories(place,"*_Data").FirstOrDefault();
-                if(files.Count>0 && data!=null && ReadStamp(data,out int number,out _))
-                    try{names.UnionWith(Published(number).Files.Select(f=>f.Path));}
+                var ours=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase); // Path and fingerprint of the game's files in that version. Empty when it is not known, and then everything is kept.
+                string data=Path.Combine(place,"Minnow_Data");
+                if(There(data) && !Link(data) && ReadStamp(data,out int number,out _))
+                    try{foreach(var item in Published(number).Files)ours[item.Path]=Text(item.Hash);}
                     catch(InvalidDataException e){log("No list of version "+number+": "+e.Message);}
                 string spare=Path.Combine(folder,"Your files"); // A new folder each time, so that nothing can be in the way.
-                for(int n=2;File.Exists(spare) || Directory.Exists(spare);n++)spare=Path.Combine(folder,"Your files "+n);
+                for(int n=2;There(spare);n++)spare=Path.Combine(folder,"Your files "+n);
                 foreach(string file in files)
                 {
                     string inside=file.Substring(place.Length+1),to=Path.Combine(spare,inside);
-                    if(names.Contains(inside.Replace('\\','/')))continue;
+                    // The name alone is not enough, because the number of the version could be damaged and name another one.
+                    if(ours.TryGetValue(inside.Replace('\\','/'),out string hash) && !Link(file))
+                        using(var from=File.OpenRead(file))if(Hash(from)==hash)continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
                     if(Directory.Exists(file))Directory.Move(file,to);else File.Move(file,to); // A link to a folder moves as it is.
                 }
@@ -329,7 +337,7 @@ namespace Minnow
             }
             if(!Owned(work))throw new IOException("there is a folder named "+Work+" that the game did not make. Move it away.");
             if(!Lock())throw new IOException("another window of the game is updating.");
-            if(File.Exists(Path.Combine(work,"plan")))throw new IOException(CutShort); // The folder "old" may hold the only copy of some files.
+            if(There(Path.Combine(work,"plan")))throw new IOException(CutShort); // The folder "old" may hold the only copy of some files.
             try
             {
                 Rescue();
@@ -661,7 +669,34 @@ if($Game)
         exit
     }
 }
-function Test-Any($path){[IO.File]::Exists(""$root/$path"") -or [IO.Directory]::Exists(""$root/$path"")}
+# Whether a folder is an ordinary one. Windows PowerShell also shows folders in OneDrive as reparse points, which is what 1024 stands for.
+# So at the first one it asks Windows to hide that, which it does for cloud folders only. What is still one then could lead anywhere.
+$asked=$false
+function Test-Plain($path)
+{
+    if(([int][IO.File]::GetAttributes($path) -band 1024) -eq 0){return $true}
+    if(!$script:asked)
+    {
+        $script:asked=$true
+        try
+        {
+            Add-Type -Namespace Minnow -Name Cloud -MemberDefinition '[DllImport(""ntdll"")] public static extern sbyte RtlSetProcessPlaceholderCompatibilityMode(sbyte mode);'
+            [void][Minnow.Cloud]::RtlSetProcessPlaceholderCompatibilityMode(1)
+        }
+        catch{}
+    }
+    ([int][IO.File]::GetAttributes($path) -band 1024) -eq 0
+}
+# Every step of the plan asks this before it moves anything. So no step goes through a folder that was replaced with a link.
+function Test-Any($path)
+{
+    for($end=$path.LastIndexOf('/');$end -gt 0;$end=$path.LastIndexOf('/',$end-1))
+    {
+        $parent=""$root/$($path.Substring(0,$end))""
+        if([IO.Directory]::Exists($parent) -and !(Test-Plain $parent)){throw ""$parent is not an ordinary folder""}
+    }
+    [IO.File]::Exists(""$root/$path"") -or [IO.Directory]::Exists(""$root/$path"")
+}
 $script:moves=0
 function Move-Soon($from,$to)
 {
@@ -676,7 +711,7 @@ function Move-Soon($from,$to)
 }
 function Clear-Empty($path)
 {
-    try{if([IO.Directory]::Exists(""$root/$path"") -and ![IO.Directory]::GetFiles(""$root/$path"",'*','AllDirectories').Length){[IO.Directory]::Delete(""$root/$path"",$true)}}
+    try{if([IO.Directory]::Exists(""$root/$path"") -and (Test-Plain ""$root/$path"") -and !@(Get-Rest ""$root/$path"").Length){[IO.Directory]::Delete(""$root/$path"",$true)}}
     catch{}
 }
 function Test-Files($place,$list,$full)
@@ -689,23 +724,19 @@ function Test-Files($place,$list,$full)
         if(!$same){throw ""$($file[2]) has changed""}
     }
 }
-# Only ordinary folders are followed. A link is moved as it is. Anything else stays where it is, because PowerShell cannot tell what it is.
-# Folders in OneDrive are like that. The game looks into them when it starts, as long as the note 'rest' is there.
-$script:unsure=$false
-function Test-Plain($path){([int][IO.File]::GetAttributes($path) -band 1024) -eq 0} # 1024: a reparse point.
-function Test-Link($path)
-{
-    if((Get-Item -LiteralPath $path -Force).LinkType){return $true}
-    $script:unsure=$true
-    $false
-}
+$unsure=$false
+# Every file in a folder. What is not an ordinary folder is not followed. It counts as one thing and moves as it is.
 function Get-Rest($folder)
 {
-    # Somebody deleted it, or put a link in its place that leads to other files. Either way nothing here is left to save.
     if(![IO.Directory]::Exists($folder)){return}
-    if(!(Test-Plain $folder)){[void](Test-Link $folder);return}
+    if(!(Test-Plain $folder))
+    {
+        # Somebody put a link in its place that leads to other files, so nothing here is left to save. If it is not a link either, the note 'rest' stays for the game.
+        $script:unsure=!(Get-Item -LiteralPath $folder -Force).LinkType
+        return
+    }
     [IO.Directory]::GetFiles($folder)
-    foreach($inside in [IO.Directory]::GetDirectories($folder)){if(Test-Plain $inside){Get-Rest $inside}elseif(Test-Link $inside){$inside}}
+    foreach($inside in [IO.Directory]::GetDirectories($folder)){if(Test-Plain $inside){Get-Rest $inside}else{$inside}}
 }
 function Save-Rest($place,$list)
 {

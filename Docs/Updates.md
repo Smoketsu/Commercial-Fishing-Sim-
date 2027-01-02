@@ -54,7 +54,9 @@ Saves are elsewhere on the PC and are not touched. Files a player added to the g
 
 **If the power fails during the swap:** the plan is still on the disk, and each step can be seen there as done or not. If the game still starts, it goes on with the swap by itself. If not, open **Repair Minnow.cmd** beside `Minnow.exe`. It is only there while a swap is open.
 
-**In OneDrive**, Windows PowerShell shows ordinary folders in a way the script cannot tell from a link. It follows only folders it is sure of, and leaves the note `rest` in `MinnowUpdate` when there was anything else. The game then checks that folder itself when it starts: it gets the signed list of that version, moves every file that is not in it to `Your files`, and only then deletes the folder. Without internet the folder stays until the next start. If the list does not exist, everything in the folder goes to `Your files`. The same check runs after an update that a version up to 49 carried out.
+**In OneDrive**, Windows PowerShell shows ordinary folders with the same flag as links. The script asks Windows to hide that, which it does for cloud folders only. What still has the flag could lead to another folder. The script never goes through that: it stops with the plan as it is, and after the swap it moves such a thing as a whole to `Your files`.
+
+Scripts up to version 49 could miss a player's files in OneDrive. They leave the note `rest` in `MinnowUpdate`. When the game finds it at the start, it checks `old` and `new` before it deletes them: it gets the signed list of the version that is in there, and only what has both the name and the contents of a file on that list may go. Everything else moves to `Your files`. That reads the whole old version once, in the background. Without internet, or when Windows does not let the game read a folder, nothing is deleted until the next start. If there is no list, everything in the folder goes to `Your files`.
 
 Later versions must still understand the plan as it is written today, because a new version can have to finish the plan of the one before it.
 
@@ -65,7 +67,7 @@ The name `Repair Minnow.cmd` in the game's folder belongs to the updater. A file
 1. Close the game. Make a new folder somewhere else, for example on the desktop.
 2. Look at what is in `MinnowUpdate\old`. Move everything with the same names from the game's folder into the new folder.
 3. Move everything from `MinnowUpdate\old` into the game's folder, and start the game.
-4. If it runs, delete `MinnowUpdate` and `Repair Minnow.cmd`. Files of your own that are missing are in the new folder or in `Your files`. Copy them back before you delete the new folder.
+4. If it runs, look into `MinnowUpdate\new` as well, and take out anything you put into the game's folder yourself. Then delete `MinnowUpdate` and `Repair Minnow.cmd`. Files of your own that are missing are in the new folder or in `Your files`. Copy them back before you delete the new folder.
 
 The updater only deletes things in a `MinnowUpdate` folder it made itself, which it knows by the file `About this folder.txt`. It refuses one that is a link to another place.
 
@@ -146,12 +148,14 @@ Nothing here needs a published version except points 5 to 9.
 | `Plan` | same | Writes the steps for the script. `id`: ties the plan to one start of the script. `file`, `was`: length, fingerprint and path of a new and of an old file. `aside`, `in`, `keep`: moves from one place to another, for the old version, the new one and a player's files. `end`: the last line, with the fingerprint of all lines above it, so a damaged plan is refused |
 | `Was`, `Theirs`, `Taken` | in `Plan` | Notes a file of the old version, whether a file is the player's, and whether the new version needs its place |
 | `Clear`, `Free` | same | Like `Remove` for one in the work folder, which may stay if it is empty. Take the read-only mark off a `path`, whose attributes are `marks` |
-| `Rescue` | same | What the paragraph on OneDrive above describes. `note`: the file `rest`. `place`: the folder it names. `files`: what lies there. `names`: the game's files in that version, `number`. `data`: that version's data folder. `spare`: where the player's files go. `inside`, `to`: a file's path in `place`, and its new one |
+| `Rescue` | same | What the paragraph above on scripts up to version 49 describes. `note`: the file `rest`. `place`: `old` or `new`. `files`: what lies there. `ours`: path and fingerprint of the game's files in that version, `number`. `data`: that version's data folder. `spare`: where the player's files go. `inside`, `to`: a file's path in `place`, and its new one. `hash`: what its contents should be |
+| `There` | same | Whether anything is at a path. Throws when Windows refuses to tell |
 | `Published` | same | The signed list of version `number` |
 | `RtlSetProcessPlaceholderCompatibilityMode` | same | A Windows function. With `mode` 1, OneDrive folders look ordinary to the game |
 | `Get-Rest`, `Save-Rest`, `$spare` | in `Swap` | List the files in a folder without following links, and move those that are in no list to `$spare`: `Your files`, or the first such name that is free |
 | `Set-Rest`, `$rest` | in `Swap` | Notes in the file `rest` that the swap or the undo is finished and checked. From then on only the player's files are saved: from `old` after a swap, from `new` after an undo |
-| `Test-Plain`, `Test-Link`, `$script:unsure` | in `Swap` | Whether a folder is an ordinary one, whether it is a real link, and true once there was one that is neither for certain |
+| `Test-Plain`, `$asked`, `Test-Any`, `$parent` | in `Swap` | Whether a folder is an ordinary one or a cloud folder, and whether Windows was already asked to hide the flag of those. Whether anything is at a path, after a check that every `$parent` folder on the way is ordinary |
+| `$unsure` | in `Swap` | True when the folder to save files from was neither ordinary nor a link. Then `rest` stays for the game |
 | `Stop-Here`, `$why` | in `Swap` | Tells the player that the swap could not finish and keeps the plan. Why it had to be undone, or empty |
 | `Launch`, `Running` | same | Starts the script and waits until `Running` finds its answer in the file `started` |
 | `WriteThrough` | same | Writes a file and waits until it is on the disk itself |
