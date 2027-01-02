@@ -819,6 +819,22 @@ namespace Minnow
                 Check(trawl.Loose.Count==lying-1 && pour.Loose<=all-1 && pour.Loose>=all-1-nets.Mates,$"{all-pour.Loose} fish went down for one that was thrown");
                 Console.WriteLine($"      {(trawling?"trawl":"ring net")}: {haul} fish, {all} drawn, up to {fastest} at once, heap {heap*100:F0} cm high and {wide:F1} m wide, {spent/1900:F2} ms a tick");
             }
+            // A second haul on a deck that nobody cleared: fewer extra fish, and those that lie there stay where they are though the host gives them new slots.
+            {
+                var t=Trawling();var nets=new HeronNets();var pour=new FishPour();var trawl=t.Ship.Trawl;
+                t.Each=()=>{nets.Step(t.Ship.Plant,default,p=>new V(p.X,sea,p.Z),HeronWatch.Dt);pour.Step(t.Ship.Plant,nets,HeronWatch.Dt);};
+                void Bag(int first,int last) // Tows past those schools and hangs the catch over the deck.
+                {
+                    for(int s=first;s<last;s++)TowPast(t,s,1.5f);
+                    t.Stand(1,.3f,1.45f);t.Stand(2,2.6f,5);t.Must(1,Chore.Net);t.Run(720);t.Stand(1,HeronTrawl.Knot.X,HeronTrawl.Knot.Y);
+                }
+                Bag(1,2);t.Must(1,Chore.Untie);t.Run(900);int old=nets.Mates,lay=pour.Loose; // lay: fish on deck from the first haul, with the drawn ones.
+                t.Stand(1,.3f,1.45f);t.Must(1,Chore.Net);t.Run(420);Bag(2,7);
+                var was=pour.Shown.Skip(pour.Packed).Select(f=>f.At).ToList();t.Must(1,Chore.Untie);t.Run(25); // The first new ones land now.
+                int moved=was.Count(a=>pour.Shown.Skip(pour.Packed).Min(f=>(f.At-a).Length())>.1f);
+                Console.WriteLine($"      second haul: {lay} lie there, {old} then {nets.Mates} beside each, {pour.Shown.Count} drawn, {moved} moved");
+                Check(lay>20 && moved<=was.Count/20 && pour.Shown.Count<FishPour.Most*3/2+20,$"{moved} of {was.Count} fish slide when the next bag opens, {pour.Shown.Count} drawn");
+            }
             // Two people push a haul in, and no fish that is only drawn stays behind.
             var push=Trawling();var net=new HeronNets();var fish=new FishPour();int drawn=0; // drawn: most loose fish at once.
             for(int s=1;s<9 && push.Ship.Trawl.Bag<32;s++)TowPast(push,s,1.5f);
