@@ -91,7 +91,7 @@ namespace Minnow
             }
             if(counter==Stop.None || counter!=near)return;
             var mine=Vice.Get(Me);
-            float left=SpinLeft(mine),y=h*.3f;          // y: top of the next line.
+            float left=SpinLeft(mine),y=h-18-5*Row;      // y: top of the next line. Five fit, low on the right, clear of the dealer and the paytables.
             void Line(string text,Color tint){Tile(w-334,y,316,34,text,tint,DeckIcon.None,17);y+=Row;}
             // A win stays out of the wallet until the reels have stopped.
             Line($"Your wallet ${mine.Cash-(left>0?mine.Won:0)}",honey);
